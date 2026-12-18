@@ -35,6 +35,45 @@
       height: 100%;
       display: block;
       background: #050505;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #btn-back {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      z-index: 12;
+      appearance: none;
+      background: rgba(12, 9, 11, 0.72);
+      border: 1px solid rgba(196, 152, 166, 0.34);
+      border-radius: 9999px;
+      color: #ece6e4;
+      font-family: inherit;
+      font-size: 16px;
+      line-height: 1;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-6px);
+      transition: opacity 0.22s ease, transform 0.22s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    #btn-back.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+
+    #btn-back:hover {
+      border-color: rgba(226, 178, 194, 0.72);
+      background: rgba(28, 20, 24, 0.88);
     }
 
     #title {
@@ -123,6 +162,12 @@
         padding: 9px 18px;
         min-width: 112px;
       }
+      #btn-back {
+        top: 12px;
+        left: 14px;
+        width: 36px;
+        height: 36px;
+      }
     }
   </style>
   <script type="importmap">
@@ -135,6 +180,8 @@
 </head>
 <body>
   <canvas id="ascii-canvas"></canvas>
+
+  <button id="btn-back" type="button" aria-label="Return to bouquet">←</button>
 
   <h1 id="title">A lily bouquet, made of code</h1>
 
@@ -168,6 +215,7 @@
     const hudLetters = document.getElementById('hud-letters');
     const btnPause = document.getElementById('btn-pause');
     const btnBloom = document.getElementById('btn-bloom');
+    const btnBack = document.getElementById('btn-back');
 
     // Offscreen WebGL Renderer (no polygons ever shown directly on screen)
     const glCanvas = document.createElement('canvas');
@@ -221,11 +269,9 @@
       viewH = window.innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      // Tightened cell pitch (~40% smaller than before) so glyphs pack edge-to-edge:
-      // yields ~14,000-17,000 letters at normal framing and ~18,000-23,000+ on zoom-in.
-      const targetTotalCells = viewW < 640 ? 28000 : 48000;
+      const targetTotalCells = viewW < 640 ? 30000 : 54000;
       const rawCellH = Math.sqrt((viewW * viewH) / targetTotalCells) * 1.08;
-      cellH = Math.max(viewW < 640 ? 3.8 : 4.5, Math.min(5.9, rawCellH));
+      cellH = Math.max(viewW < 640 ? 3.7 : 4.2, Math.min(5.6, rawCellH));
       cellW = cellH * 0.85;
 
       cols = Math.max(48, Math.floor(viewW / cellW));
@@ -843,10 +889,17 @@
     });
 
     // =========================================================================
-    // 4. ASSEMBLE 3D BOUQUET, BUD CORE, AND BUTTERFLY
+    // 4. ASSEMBLE 3D BOUQUET (KNOT-ANCHORED PIVOT), BUD CORE, AND BUTTERFLY
     // =========================================================================
+    // Anchor pivot sits directly at the bottom ribbon knot / waist bow (y = -0.35)
+    const pivotGroup = new THREE.Group();
+    pivotGroup.position.set(0, -0.35, 0);
+    pivotGroup.rotation.order = 'YXZ';
+    scene.add(pivotGroup);
+
     const bouquetGroup = new THREE.Group();
-    scene.add(bouquetGroup);
+    bouquetGroup.position.set(0, 0.35, 0);
+    pivotGroup.add(bouquetGroup);
 
     // Small closed bud shown at bloom = 0%
     const seedBudGroup = new THREE.Group();
@@ -865,12 +918,12 @@
     const fullBouquetGroup = new THREE.Group();
     bouquetGroup.add(fullBouquetGroup);
 
-    // Wrapping Cone + Inner Shadow Lining + Gathered Lower Skirt + Fuller Bow
+    // Wrapping Cone + Inner Shadow Lining + Compact Gathered Lower Skirt + Fuller Bow
     const wrapGroup = new THREE.Group();
-    const mainWrapGeo = buildWrapConeGeo(0, Math.PI * 2, -0.78, 0.27, 0.33, 0.165, 0.81, 16, 0.032, 0.042);
-    const innerLiningGeo = buildWrapConeGeo(0, Math.PI * 2, -0.72, 0.29, 0.28, 0.155, 0.77, 14, 0.022, 0.03);
-    const frontCollarGeo = buildWrapConeGeo(Math.PI * 0.08, Math.PI * 0.94, -0.76, 0.21, 0.34, 0.172, 0.78, 7, 0.026, 0.034);
-    const backCollarGeo = buildWrapConeGeo(Math.PI * 1.04, Math.PI * 0.96, -0.76, 0.25, 0.34, 0.174, 0.80, 7, 0.028, 0.038);
+    const mainWrapGeo = buildWrapConeGeo(0, Math.PI * 2, -0.68, 0.25, 0.27, 0.155, 0.72, 16, 0.028, 0.036);
+    const innerLiningGeo = buildWrapConeGeo(0, Math.PI * 2, -0.62, 0.27, 0.23, 0.145, 0.69, 14, 0.02, 0.026);
+    const frontCollarGeo = buildWrapConeGeo(Math.PI * 0.08, Math.PI * 0.94, -0.66, 0.19, 0.28, 0.162, 0.7, 7, 0.024, 0.03);
+    const backCollarGeo = buildWrapConeGeo(Math.PI * 1.04, Math.PI * 0.96, -0.66, 0.23, 0.28, 0.164, 0.71, 7, 0.025, 0.032);
 
     const wrapMeshMain = new THREE.Mesh(mainWrapGeo, wrapMat);
     const wrapMeshInner = new THREE.Mesh(innerLiningGeo, innerWrapMat);
@@ -933,27 +986,31 @@
     wrapGroup.add(ribbonGroup);
     fullBouquetGroup.add(wrapGroup);
 
-    // Dense inner foliage cushion so zero hollow black gaps appear between blooms
+    // Subtle recessed inner foliage cushion (strictly behind blooms so it never pokes in front of roses)
     const innerFoliageCore = new THREE.Mesh(
-      new THREE.SphereGeometry(0.41, 20, 14),
+      new THREE.SphereGeometry(0.28, 18, 12),
       new THREE.MeshStandardMaterial({
-        color: 0x16381c,
-        roughness: 0.88,
-        emissive: new THREE.Color(0x061408),
-        emissiveIntensity: 0.4,
+        color: 0x102d14,
+        roughness: 0.9,
+        emissive: new THREE.Color(0x041005),
+        emissiveIntensity: 0.35,
       })
     );
-    innerFoliageCore.position.set(0, 0.24, 0);
-    innerFoliageCore.scale.set(1.06, 0.78, 1.06);
+    innerFoliageCore.position.set(0, 0.18, 0);
+    innerFoliageCore.scale.set(1.05, 0.78, 1.05);
     wrapGroup.add(innerFoliageCore);
 
-    // Floral Dome Builders
+    // Floral Dome Builders + Per-Flower Raycast Hit Targets
     const animatedItems = []; // Track each bloom for staggered unfurl & gentle breathing
+    const pickTargets = [];
+    const lilyPickGeo = new THREE.SphereGeometry(0.21, 8, 6);
+    const rosePickGeo = new THREE.SphereGeometry(0.125, 8, 6);
+    const pickDummyMat = new THREE.MeshBasicMaterial({ visible: true });
 
     function createStargazerLily(pos, targetPos, scale = 1, phase = 0) {
       const group = new THREE.Group();
       group.position.copy(pos);
-      // Orient outward from bouquet core (0, 0.08, 0)
+      // Orient outward from bouquet core
       const lookDir = targetPos.clone().normalize();
       const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), lookDir);
       group.quaternion.copy(quat);
@@ -989,9 +1046,17 @@
       stig.position.set(0.008, 0.23, 0.032);
       group.add(pis, stig);
 
+      const pickMesh = new THREE.Mesh(lilyPickGeo, pickDummyMat);
+      pickMesh.position.set(0, 0.09, 0);
+      pickMesh.visible = false;
+      group.add(pickMesh);
+
       group.userData.baseScale = scale;
       fullBouquetGroup.add(group);
-      animatedItems.push({ group, kind: 'lily', petals, baseScale: scale, phase, delay: 0.12 + (phase % 0.45) });
+      const item = { group, kind: 'lily', petals, baseScale: scale, phase, delay: 0.12 + (phase % 0.45), focusDist: 0.86 };
+      pickMesh.userData.flowerItem = item;
+      pickTargets.push(pickMesh);
+      animatedItems.push(item);
     }
 
     function createRose(pos, lookDir, variant, scale = 1, phase = 0) {
@@ -1026,9 +1091,17 @@
         group.add(p);
       }
 
+      const pickMesh = new THREE.Mesh(rosePickGeo, pickDummyMat);
+      pickMesh.position.set(0, 0.04, 0);
+      pickMesh.visible = false;
+      group.add(pickMesh);
+
       group.userData.baseScale = scale;
       fullBouquetGroup.add(group);
-      animatedItems.push({ group, kind: 'rose', baseScale: scale, phase, delay: 0.06 + (phase % 0.35) });
+      const item = { group, kind: 'rose', baseScale: scale, phase, delay: 0.06 + (phase % 0.35), focusDist: 0.66 };
+      pickMesh.userData.flowerItem = item;
+      pickTargets.push(pickMesh);
+      animatedItems.push(item);
     }
 
     function createLeaf(pos, dir, scale = 1, phase = 0) {
@@ -1044,18 +1117,18 @@
       animatedItems.push({ group, kind: 'leaf', baseScale: scale, phase, delay: 0.02 + (phase % 0.25) });
     }
 
-    // 8 Large Hero Stargazer Lilies forming a complete 360° lush dome
+    // 8 Large Hero Stargazer Lilies forming a tall, proud 360° lush dome above the wrap rim
     const lilyPlacements = [
       // Crown & upper tier
-      { pos: [0.02, 0.55, 0.16], dir: [0.04, 0.88, 0.45], scale: 1.12 },
-      { pos: [-0.29, 0.46, -0.22], dir: [-0.55, 0.72, -0.45], scale: 1.08 },
-      { pos: [0.3, 0.47, -0.21], dir: [0.55, 0.72, -0.42], scale: 1.08 },
+      { pos: [0.02, 0.62, 0.14], dir: [0.04, 0.88, 0.45], scale: 1.22 },
+      { pos: [-0.28, 0.52, -0.22], dir: [-0.55, 0.72, -0.45], scale: 1.18 },
+      { pos: [0.29, 0.53, -0.21], dir: [0.55, 0.72, -0.42], scale: 1.18 },
       // Lower-mid perimeter ring (facing viewer & sides at all rotation angles)
-      { pos: [-0.37, 0.28, 0.32], dir: [-0.62, 0.38, 0.68], scale: 1.12 },
-      { pos: [0.33, 0.27, 0.35], dir: [0.58, 0.34, 0.74], scale: 1.14 },
-      { pos: [-0.48, 0.31, -0.05], dir: [-0.88, 0.42, -0.1], scale: 1.05 },
-      { pos: [0.48, 0.3, -0.04], dir: [0.88, 0.4, -0.08], scale: 1.06 },
-      { pos: [0.0, 0.28, -0.45], dir: [0.0, 0.38, -0.92], scale: 1.1 },
+      { pos: [-0.36, 0.34, 0.31], dir: [-0.62, 0.38, 0.68], scale: 1.22 },
+      { pos: [0.32, 0.33, 0.34], dir: [0.58, 0.34, 0.74], scale: 1.24 },
+      { pos: [-0.46, 0.36, -0.05], dir: [-0.88, 0.42, -0.1], scale: 1.15 },
+      { pos: [0.46, 0.35, -0.04], dir: [0.88, 0.4, -0.08], scale: 1.16 },
+      { pos: [0.0, 0.34, -0.43], dir: [0.0, 0.38, -0.92], scale: 1.2 },
     ];
     lilyPlacements.forEach((l, i) =>
       createStargazerLily(
@@ -1068,25 +1141,25 @@
 
     // 18 Tucked Companion Roses (dusty mauve & warm champagne) tightly filling every pocket
     const rosePlacements = [
-      { pos: [-0.14, 0.44, 0.35], dir: [-0.28, 0.62, 0.72], v: 'mauve', s: 1.18 },
-      { pos: [0.16, 0.43, 0.34], dir: [0.3, 0.6, 0.72], v: 'champagne', s: 1.16 },
-      { pos: [0.0, 0.23, 0.46], dir: [0.0, 0.25, 0.96], v: 'mauve', s: 1.14 },
-      { pos: [-0.26, 0.21, 0.43], dir: [-0.52, 0.22, 0.82], v: 'champagne', s: 1.1 },
-      { pos: [0.24, 0.2, 0.44], dir: [0.48, 0.2, 0.85], v: 'mauve', s: 1.08 },
-      { pos: [-0.41, 0.42, 0.14], dir: [-0.75, 0.56, 0.28], v: 'mauve', s: 1.12 },
-      { pos: [0.42, 0.41, 0.15], dir: [0.76, 0.55, 0.28], v: 'champagne', s: 1.1 },
-      { pos: [-0.18, 0.55, -0.02], dir: [-0.36, 0.92, -0.04], v: 'champagne', s: 1.08 },
-      { pos: [0.18, 0.56, -0.02], dir: [0.36, 0.92, -0.04], v: 'mauve', s: 1.08 },
-      { pos: [-0.36, 0.24, -0.33], dir: [-0.66, 0.3, -0.68], v: 'mauve', s: 1.12 },
-      { pos: [0.36, 0.24, -0.33], dir: [0.66, 0.3, -0.68], v: 'champagne', s: 1.12 },
-      { pos: [0.0, 0.44, -0.37], dir: [0.0, 0.62, -0.78], v: 'mauve', s: 1.15 },
-      { pos: [-0.16, 0.22, -0.46], dir: [-0.32, 0.24, -0.92], v: 'champagne', s: 1.08 },
-      { pos: [0.17, 0.23, -0.45], dir: [0.34, 0.24, -0.91], v: 'mauve', s: 1.08 },
-      // Extra inner/rim fill roses & buds
-      { pos: [0.0, 0.38, 0.28], dir: [0.0, 0.55, 0.84], v: 'champagne', s: 1.05 },
-      { pos: [-0.34, 0.36, -0.18], dir: [-0.72, 0.48, -0.42], v: 'champagne', s: 1.06 },
-      { pos: [0.34, 0.36, -0.18], dir: [0.72, 0.48, -0.42], v: 'mauve', s: 1.06 },
-      { pos: [0.0, 0.59, -0.14], dir: [0.0, 0.96, -0.25], v: 'mauve', s: 1.02 },
+      { pos: [-0.15, 0.50, 0.33], dir: [-0.28, 0.62, 0.72], v: 'mauve', s: 1.24 },
+      { pos: [0.16, 0.49, 0.32], dir: [0.3, 0.6, 0.72], v: 'champagne', s: 1.22 },
+      { pos: [0.0, 0.31, 0.44], dir: [0.0, 0.25, 0.96], v: 'mauve', s: 1.2 },
+      { pos: [-0.26, 0.28, 0.41], dir: [-0.52, 0.22, 0.82], v: 'champagne', s: 1.16 },
+      { pos: [0.24, 0.27, 0.42], dir: [0.48, 0.2, 0.85], v: 'mauve', s: 1.14 },
+      { pos: [-0.40, 0.48, 0.14], dir: [-0.75, 0.56, 0.28], v: 'mauve', s: 1.18 },
+      { pos: [0.41, 0.47, 0.15], dir: [0.76, 0.55, 0.28], v: 'champagne', s: 1.16 },
+      { pos: [-0.18, 0.61, -0.02], dir: [-0.36, 0.92, -0.04], v: 'champagne', s: 1.14 },
+      { pos: [0.18, 0.62, -0.02], dir: [0.36, 0.92, -0.04], v: 'mauve', s: 1.14 },
+      { pos: [-0.35, 0.31, -0.32], dir: [-0.66, 0.3, -0.68], v: 'mauve', s: 1.18 },
+      { pos: [0.35, 0.31, -0.32], dir: [0.66, 0.3, -0.68], v: 'champagne', s: 1.18 },
+      { pos: [0.0, 0.50, -0.36], dir: [0.0, 0.62, -0.78], v: 'mauve', s: 1.22 },
+      { pos: [-0.16, 0.28, -0.44], dir: [-0.32, 0.24, -0.92], v: 'champagne', s: 1.14 },
+      { pos: [0.17, 0.29, -0.43], dir: [0.34, 0.24, -0.91], v: 'mauve', s: 1.14 },
+      // Extra inner/crown fill roses
+      { pos: [0.0, 0.46, 0.27], dir: [0.0, 0.55, 0.84], v: 'champagne', s: 1.14 },
+      { pos: [-0.33, 0.42, -0.18], dir: [-0.72, 0.48, -0.42], v: 'champagne', s: 1.14 },
+      { pos: [0.33, 0.42, -0.18], dir: [0.72, 0.48, -0.42], v: 'mauve', s: 1.14 },
+      { pos: [0.0, 0.65, -0.12], dir: [0.0, 0.96, -0.25], v: 'mauve', s: 1.12 },
     ];
     rosePlacements.forEach((r, i) =>
       createRose(
@@ -1224,20 +1297,98 @@
     scene.add(rimLight);
 
     // =========================================================================
-    // 7. ANIMATION CHOREOGRAPHY & INTERACTION STATE
+    // 7. ANIMATION CHOREOGRAPHY, KNOT SPRING-BACK DRAG, ZOOM & FLOWER FOCUS
     // =========================================================================
     const BLOOM_DURATION = 6.2; // seconds from 0% -> 100%
+    const DEFAULT_ZOOM_Z = 2.75;
+    const MIN_ZOOM_Z = 1.38;
+    const MAX_ZOOM_Z = 4.9;
+
     let paused = false;
     let simTime = 0;
+    let autoRotDeg = 0;
     let lastTimestamp = performance.now();
-    let rotDeg = 0;
+
+    // User zoom state (persists unless user wheels/pinches; never auto-pulses)
+    let targetZoomZ = DEFAULT_ZOOM_Z;
+    let currentZoomZ = DEFAULT_ZOOM_Z;
+
+    // Tactile knot-pivot drag + spring-back state
+    let isDragging = false;
+    let activePointerId = null;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let pointerLastX = 0;
+    let pointerLastY = 0;
+    let totalDragDist = 0;
+    let dragYaw = 0;
+    let dragPitch = 0;
+    let dragYawVel = 0;
+    let dragPitchVel = 0;
+
+    // Flower focus state
+    let focusedFlower = null;
+    let focusZoomOffset = 0;
+    const camCurrentPos = new THREE.Vector3(0, 0.24, DEFAULT_ZOOM_Z);
+    const camCurrentLook = new THREE.Vector3(0, -0.02, 0);
+    const camGoalPos = new THREE.Vector3(0, 0.24, DEFAULT_ZOOM_Z);
+    const camGoalLook = new THREE.Vector3(0, -0.02, 0);
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const occlusionMeshes = [wrapMeshMain, wrapMeshFront, wrapMeshBack];
+
+    function pickFlowerAt(clientX, clientY) {
+      if (simTime / BLOOM_DURATION < 0.5) return null;
+      pointerNdc.x = (clientX / viewW) * 2 - 1;
+      pointerNdc.y = -(clientY / viewH) * 2 + 1;
+      pivotGroup.updateMatrixWorld(true);
+
+      for (let i = 0; i < pickTargets.length; i++) pickTargets[i].visible = true;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects([...pickTargets, ...occlusionMeshes], false);
+      for (let i = 0; i < pickTargets.length; i++) pickTargets[i].visible = false;
+
+      if (hits.length > 0 && hits[0].object.userData.flowerItem) {
+        return hits[0].object.userData.flowerItem;
+      }
+      return null;
+    }
+
+    function enterFlowerFocus(item) {
+      focusedFlower = item;
+      focusZoomOffset = 0;
+      dragYawVel = 0;
+      dragPitchVel = 0;
+      btnBack.classList.add('visible');
+      displayCanvas.style.cursor = 'grab';
+    }
+
+    function exitFlowerFocus() {
+      if (!focusedFlower) return;
+      focusedFlower = null;
+      focusZoomOffset = 0;
+      btnBack.classList.remove('visible');
+    }
 
     function resetBloom() {
       simTime = 0;
+      autoRotDeg = 0;
+      dragYaw = 0;
+      dragPitch = 0;
+      dragYawVel = 0;
+      dragPitchVel = 0;
+      exitFlowerFocus();
       dustParticles.length = 0;
-      camera.position.set(0, 0.24, 3.05);
-      camera.lookAt(0, -0.02, 0);
     }
+
+    btnBack.addEventListener('click', exitFlowerFocus);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && focusedFlower) {
+        exitFlowerFocus();
+      }
+    });
 
     btnPause.addEventListener('click', () => {
       paused = !paused;
@@ -1252,6 +1403,84 @@
       }
     });
 
+    // Pointer Drag Turning (around bottom ribbon knot) + Click-vs-Drag (< 6px) Flower Selection
+    displayCanvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      activePointerId = e.pointerId;
+      pointerStartX = e.clientX;
+      pointerStartY = e.clientY;
+      pointerLastX = e.clientX;
+      pointerLastY = e.clientY;
+      totalDragDist = 0;
+      dragYawVel = 0;
+      dragPitchVel = 0;
+      displayCanvas.setPointerCapture(e.pointerId);
+      displayCanvas.style.cursor = 'grabbing';
+    });
+
+    displayCanvas.addEventListener('pointermove', (e) => {
+      if (isDragging && e.pointerId === activePointerId) {
+        const dx = e.clientX - pointerLastX;
+        const dy = e.clientY - pointerLastY;
+        pointerLastX = e.clientX;
+        pointerLastY = e.clientY;
+        totalDragDist = Math.max(
+          totalDragDist,
+          Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY)
+        );
+        if (!focusedFlower) {
+          dragYaw += dx * 0.0085;
+          dragPitch = THREE.MathUtils.clamp(dragPitch + dy * 0.0065, -0.78, 0.78);
+        }
+      } else if (!isDragging) {
+        const hoverItem = pickFlowerAt(e.clientX, e.clientY);
+        displayCanvas.style.cursor = hoverItem ? 'pointer' : 'grab';
+      }
+    });
+
+    function handlePointerRelease(e) {
+      if (!isDragging || e.pointerId !== activePointerId) return;
+      isDragging = false;
+      activePointerId = null;
+      if (displayCanvas.hasPointerCapture(e.pointerId)) {
+        displayCanvas.releasePointerCapture(e.pointerId);
+      }
+      displayCanvas.style.cursor = 'grab';
+
+      if (totalDragDist < 6) {
+        const clicked = pickFlowerAt(e.clientX, e.clientY);
+        if (clicked) {
+          enterFlowerFocus(clicked);
+        }
+      }
+    }
+
+    displayCanvas.addEventListener('pointerup', handlePointerRelease);
+    displayCanvas.addEventListener('pointercancel', handlePointerRelease);
+
+    // Wheel & Trackpad Pinch-to-Zoom (persists cleanly, never auto-resets)
+    displayCanvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const sens = e.ctrlKey ? 0.012 : 0.0022;
+        if (focusedFlower) {
+          focusZoomOffset = THREE.MathUtils.clamp(
+            focusZoomOffset + e.deltaY * sens * 0.55,
+            -0.3,
+            0.6
+          );
+        } else {
+          targetZoomZ = THREE.MathUtils.clamp(
+            targetZoomZ + e.deltaY * sens,
+            MIN_ZOOM_Z,
+            MAX_ZOOM_Z
+          );
+        }
+      },
+      { passive: false }
+    );
+
     function easeOutCubic(x) {
       return 1 - Math.pow(1 - x, 3);
     }
@@ -1260,23 +1489,51 @@
       return -(Math.cos(Math.PI * x) - 1) / 2;
     }
 
-    function updateScene(dt) {
-      simTime += dt;
+    const _flowerWorldPos = new THREE.Vector3();
+    const _flowerWorldQuat = new THREE.Quaternion();
+    const _flowerNormal = new THREE.Vector3();
+    const _bfWorldPos = new THREE.Vector3();
+    const _bfWorldLook = new THREE.Vector3();
 
-      // 1. Bloom progress 0 -> 1
+    function updateScene(dt) {
+      const canRunIdle = !paused && !focusedFlower;
+
+      // 1. Advance bloom, rotation, breathing, and spring-back only when not paused & not flower-locked
+      if (canRunIdle) {
+        simTime += dt;
+        const rotSpeedDeg = 10.5;
+        autoRotDeg = (autoRotDeg + rotSpeedDeg * dt) % 360;
+
+        // Smooth spring-back toward 0 when user releases drag
+        if (!isDragging) {
+          const k = 15.0;
+          const damp = 7.6;
+          dragYawVel += (-k * dragYaw - damp * dragYawVel) * dt;
+          dragPitchVel += (-k * dragPitch - damp * dragPitchVel) * dt;
+          dragYaw += dragYawVel * dt;
+          dragPitch += dragPitchVel * dt;
+          if (Math.abs(dragYaw) < 0.0005 && Math.abs(dragYawVel) < 0.001) {
+            dragYaw = 0;
+            dragYawVel = 0;
+          }
+          if (Math.abs(dragPitch) < 0.0005 && Math.abs(dragPitchVel) < 0.001) {
+            dragPitch = 0;
+            dragPitchVel = 0;
+          }
+        }
+      }
+
+      // 2. Bloom progress 0 -> 1 & living petal motion
       const rawBloom = Math.min(1, simTime / BLOOM_DURATION);
       const bloomPct = Math.round(rawBloom * 100);
 
-      // Seed bud visible early, shrinks smoothly as bouquet unfurls
       const budVis = Math.max(0, 1 - rawBloom * 3.8);
       seedBudGroup.visible = budVis > 0.01;
       seedBudGroup.scale.setScalar(0.85 * budVis);
 
-      // Wrap & overall bouquet scale-in
       const wrapScale = easeOutCubic(THREE.MathUtils.clamp((rawBloom - 0.05) / 0.65, 0.001, 1));
       wrapGroup.scale.set(wrapScale, THREE.MathUtils.lerp(0.25, 1, wrapScale), wrapScale);
 
-      // Staggered unfurling + living breathing motion on lilies, roses, leaves
       for (let i = 0; i < animatedItems.length; i++) {
         const item = animatedItems[i];
         const localT = THREE.MathUtils.clamp((rawBloom - item.delay) / (1 - item.delay), 0.001, 1);
@@ -1294,34 +1551,41 @@
         }
       }
 
-      // 2. Continuous Y-axis rotation
-      const rotSpeedDeg = 11.2; // ~32 seconds per full 360° turn
-      rotDeg = (simTime * rotSpeedDeg) % 360;
-      bouquetGroup.rotation.y = THREE.MathUtils.degToRad(rotDeg);
+      // 3. Apply knot-anchored pivot rotation (auto Y rotation + user drag yaw/pitch)
+      pivotGroup.rotation.y = THREE.MathUtils.degToRad(autoRotDeg) + dragYaw;
+      pivotGroup.rotation.x = dragPitch;
+      pivotGroup.updateMatrixWorld(true);
 
-      // 3. Automatic cinema dolly zoom (periodic close-up -> full bouquet)
-      let zoomWeight = 0;
-      if (simTime > BLOOM_DURATION + 1.2) {
-        const postT = simTime - (BLOOM_DURATION + 1.2);
-        const cycle = (postT % 22) / 22; // 22s cinema cycle
-        // Smooth rise to closeup & smooth pull-back
-        zoomWeight = easeInOutSine(Math.sin(cycle * Math.PI));
+      // 4. Camera framing: either locked on clicked flower OR smoothly honoring user's zoom level
+      currentZoomZ = THREE.MathUtils.damp(currentZoomZ, targetZoomZ, 9.5, dt);
+
+      if (focusedFlower) {
+        focusedFlower.group.getWorldPosition(_flowerWorldPos);
+        focusedFlower.group.getWorldQuaternion(_flowerWorldQuat);
+        _flowerNormal.set(0, 1, 0).applyQuaternion(_flowerWorldQuat).normalize();
+
+        // Keep slight upward tilt so lily throat & stamens frame naturally
+        const targetDist = Math.max(0.45, focusedFlower.focusDist + focusZoomOffset);
+        camGoalLook.copy(_flowerWorldPos).addScaledVector(_flowerNormal, focusedFlower.kind === 'lily' ? 0.07 : 0.03);
+        camGoalPos.copy(camGoalLook).addScaledVector(_flowerNormal, targetDist);
+        camGoalPos.y += 0.06;
+      } else {
+        camGoalPos.set(0, 0.24, currentZoomZ);
+        camGoalLook.set(0, -0.02, 0);
       }
-      const camZ = THREE.MathUtils.lerp(3.05, 1.62, zoomWeight);
-      const camY = THREE.MathUtils.lerp(0.24, 0.34, zoomWeight);
-      const lookY = THREE.MathUtils.lerp(-0.02, 0.26, zoomWeight);
-      camera.position.set(0, camY, camZ);
-      camera.lookAt(0, lookY, 0);
 
-      // 4. Butterfly choreography:
-      //    Phase A (intro): flies in from left leaving sparkling dust trail while orbiting bouquet
-      //    Phase B (post-bloom): settles near top edge, occasionally lifting off & circling softly
+      const camSmooth = focusedFlower ? 6.8 : 8.5;
+      camCurrentPos.lerp(camGoalPos, 1 - Math.exp(-camSmooth * dt));
+      camCurrentLook.lerp(camGoalLook, 1 - Math.exp(-camSmooth * dt));
+      camera.position.copy(camCurrentPos);
+      camera.lookAt(camCurrentLook);
+
+      // 5. Butterfly choreography (anchored cleanly to bouquet crown once perched)
       const bfPos = new THREE.Vector3();
       const bfLook = new THREE.Vector3();
 
       if (rawBloom < 0.96) {
         const p = rawBloom;
-        // Sweep from left (-1.75) in a graceful spiral around the growing bouquet
         const angle = -Math.PI * 0.78 + p * Math.PI * 2.55;
         const rad = THREE.MathUtils.lerp(1.55, 0.42, easeInOutSine(p));
         const x = Math.cos(angle) * rad - (1 - p) * 0.4;
@@ -1332,60 +1596,64 @@
         const nextAngle = angle + 0.12;
         bfLook.set(Math.cos(nextAngle) * rad, y + 0.03, Math.sin(nextAngle) * rad * 0.85 + 0.2);
 
-        if (!paused) {
+        if (canRunIdle) {
           spawnDustBurst(bfPos, rawBloom < 0.55 ? 5 : 3);
         }
+        butterflyGroup.position.copy(bfPos);
+        butterflyGroup.lookAt(bfLook);
       } else {
-        // Gentle perched / fluttering choreography near top rim of bouquet
         const idleT = simTime - BLOOM_DURATION * 0.96;
         const flightPhase = (idleT % 9.5) / 9.5;
         const isLifting = flightPhase > 0.55;
         const liftEnv = isLifting ? Math.sin(((flightPhase - 0.55) / 0.45) * Math.PI) : 0;
 
         const baseAng = idleT * 0.35;
-        const x = Math.sin(baseAng) * (0.28 + liftEnv * 0.48);
-        const z = Math.cos(baseAng) * (0.22 + liftEnv * 0.42);
-        const y = 0.66 + liftEnv * 0.34 + Math.sin(idleT * 2.4) * 0.025;
+        const x = Math.sin(baseAng) * (0.28 + liftEnv * 0.44);
+        const z = Math.cos(baseAng) * (0.22 + liftEnv * 0.38);
+        const y = 0.64 + liftEnv * 0.22 + Math.sin(idleT * 2.4) * 0.02;
         bfPos.set(x, y, z);
 
         const nextAng = baseAng + 0.15;
         bfLook.set(
-          Math.sin(nextAng) * (0.28 + liftEnv * 0.48),
+          Math.sin(nextAng) * (0.28 + liftEnv * 0.44),
           y + 0.02,
-          Math.cos(nextAng) * (0.22 + liftEnv * 0.42)
+          Math.cos(nextAng) * (0.22 + liftEnv * 0.38)
         );
 
-        if (isLifting && !paused && Math.random() < 0.35) {
-          spawnDustBurst(bfPos, 1);
+        // Transform perched coordinates through bouquetGroup's world matrix so butterfly follows knot tilt!
+        _bfWorldPos.copy(bfPos).applyMatrix4(bouquetGroup.matrixWorld);
+        _bfWorldLook.copy(bfLook).applyMatrix4(bouquetGroup.matrixWorld);
+        butterflyGroup.position.copy(_bfWorldPos);
+        butterflyGroup.lookAt(_bfWorldLook);
+
+        if (isLifting && canRunIdle && Math.random() < 0.35) {
+          spawnDustBurst(_bfWorldPos, 1);
         }
       }
 
-      butterflyGroup.position.copy(bfPos);
-      butterflyGroup.lookAt(bfLook);
       butterflyGroup.rotateX(-0.18);
 
-      // Continuous wing flapping (faster in flight, gentler when perched)
       const flapSpeed = rawBloom < 0.96 ? 18.0 : 9.5;
       const flapAmp = rawBloom < 0.96 ? 0.92 : 0.68;
       const flap = Math.sin(simTime * flapSpeed) * flapAmp + 0.25;
       leftWingPivot.rotation.z = -flap;
       rightWingPivot.rotation.z = flap;
 
-      // Update sparkling letter dust particles
-      for (let i = dustParticles.length - 1; i >= 0; i--) {
-        const d = dustParticles[i];
-        // Gently pull dust inward toward bouquet center as bloom approaches 1
-        d.x += (d.vx - d.x * 0.35 * rawBloom) * dt;
-        d.y += (d.vy - (d.y - 0.15) * 0.35 * rawBloom) * dt;
-        d.z += (d.vz - d.z * 0.35 * rawBloom) * dt;
-        d.life -= d.decay * dt;
-        if (d.life <= 0) {
-          dustParticles.splice(i, 1);
+      if (canRunIdle) {
+        for (let i = dustParticles.length - 1; i >= 0; i--) {
+          const d = dustParticles[i];
+          d.x += (d.vx - d.x * 0.35 * rawBloom) * dt;
+          d.y += (d.vy - (d.y - 0.15) * 0.35 * rawBloom) * dt;
+          d.z += (d.vz - d.z * 0.35 * rawBloom) * dt;
+          d.life -= d.decay * dt;
+          if (d.life <= 0) {
+            dustParticles.splice(i, 1);
+          }
         }
       }
 
-      // Update HUD text
-      hudRot.textContent = `rotation ${rotDeg.toFixed(2).padStart(6, '0')}°`;
+      const displayDeg = (((autoRotDeg + THREE.MathUtils.radToDeg(dragYaw)) % 360) + 360) % 360;
+      hudRot.textContent = `rotation ${displayDeg.toFixed(2).padStart(6, '0')}°`;
       hudBloom.textContent = `bloom ${bloomPct}%`;
     }
 
@@ -1496,9 +1764,7 @@
       const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
       lastTimestamp = now;
 
-      if (!paused) {
-        updateScene(dt);
-      }
+      updateScene(dt);
       renderLetterGrid();
     }
 
