@@ -76,6 +76,276 @@
       background: rgba(28, 20, 24, 0.88);
     }
 
+    /* Top-right Song Control (Creator dropdown vs Recipient locked label) */
+    #media-controls {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+
+    .media-chip {
+      appearance: none;
+      background: rgba(12, 9, 11, 0.78);
+      border: 1px solid rgba(196, 152, 166, 0.36);
+      border-radius: 9999px;
+      color: #f0eaec;
+      font-family: inherit;
+      font-size: 11.5px;
+      padding: 7px 14px;
+      backdrop-filter: blur(8px);
+      outline: none;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .media-chip:hover,
+    .media-chip:focus {
+      border-color: rgba(232, 182, 198, 0.75);
+      background: rgba(26, 19, 23, 0.9);
+    }
+
+    select.media-chip {
+      cursor: pointer;
+      max-width: 210px;
+      padding-right: 12px;
+    }
+
+    select.media-chip option {
+      background: #100c0e;
+      color: #f0eaec;
+    }
+
+    button.media-chip {
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #btn-mute {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    #song-label {
+      pointer-events: none;
+      color: rgba(236, 228, 231, 0.82);
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Projected clickable orange anther hotspots when zoomed into a lily */
+    #anther-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      pointer-events: none;
+    }
+
+    .anther-hotspot {
+      position: fixed;
+      width: 34px;
+      height: 34px;
+      margin-left: -17px;
+      margin-top: -17px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(255, 168, 88, 0.72);
+      background: radial-gradient(circle, rgba(255, 148, 56, 0.26) 0%, rgba(255, 128, 42, 0.04) 68%, transparent 100%);
+      box-shadow: 0 0 14px rgba(255, 138, 48, 0.35);
+      cursor: pointer;
+      pointer-events: auto;
+      opacity: 0;
+      transform: scale(0.7);
+      transition: opacity 0.25s ease, transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 240, 224, 0.92);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    .anther-hotspot.active {
+      opacity: 1;
+      transform: scale(1);
+      animation: antherPulse 2.4s ease-in-out infinite;
+    }
+
+    .anther-hotspot:hover {
+      animation: none;
+      transform: scale(1.22);
+      border-color: rgba(255, 218, 170, 0.98);
+      box-shadow: 0 0 22px rgba(255, 160, 68, 0.75);
+      background: radial-gradient(circle, rgba(255, 168, 76, 0.42) 0%, rgba(255, 132, 42, 0.1) 70%, transparent 100%);
+    }
+
+    @keyframes antherPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(255, 138, 48, 0.28); border-color: rgba(255, 168, 88, 0.6); }
+      50% { box-shadow: 0 0 20px rgba(255, 162, 76, 0.62); border-color: rgba(255, 206, 148, 0.92); }
+    }
+
+    /* Dark-Glass Photo Lightbox & Video Modal */
+    .media-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(5, 5, 5, 0.84);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease;
+    }
+
+    .media-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .media-card {
+      position: relative;
+      width: min(92vw, 760px);
+      max-height: 88vh;
+      background: rgba(10, 8, 10, 0.94);
+      border: 1px solid rgba(212, 162, 178, 0.34);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
+    }
+
+    .media-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: rgba(232, 222, 226, 0.85);
+    }
+
+    .modal-close {
+      appearance: none;
+      background: rgba(20, 15, 18, 0.85);
+      border: 1px solid rgba(212, 162, 178, 0.36);
+      border-radius: 9999px;
+      color: #f4eef0;
+      width: 32px;
+      height: 32px;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .modal-close:hover {
+      border-color: rgba(240, 198, 212, 0.8);
+      background: rgba(42, 28, 34, 0.92);
+    }
+
+    .media-stage {
+      position: relative;
+      width: 100%;
+      min-height: 280px;
+      max-height: 68vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #050505;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(212, 162, 178, 0.16);
+    }
+
+    .media-stage img,
+    .media-stage video {
+      max-width: 100%;
+      max-height: 68vh;
+      width: auto;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      border-radius: 10px;
+    }
+
+    .media-fallback {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      padding: 40px 24px;
+      color: rgba(232, 216, 222, 0.78);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    .media-fallback.show {
+      display: flex;
+    }
+
+    .media-fallback code {
+      background: rgba(212, 162, 178, 0.12);
+      border: 1px solid rgba(212, 162, 178, 0.26);
+      border-radius: 8px;
+      padding: 6px 12px;
+      color: #f6dbe4;
+      font-size: 11.5px;
+      word-break: break-all;
+    }
+
+    .lightbox-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      appearance: none;
+      background: rgba(12, 9, 11, 0.78);
+      border: 1px solid rgba(212, 162, 178, 0.36);
+      border-radius: 9999px;
+      color: #f4eef0;
+      width: 38px;
+      height: 38px;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .lightbox-nav:hover {
+      border-color: rgba(242, 196, 212, 0.82);
+      background: rgba(34, 24, 29, 0.92);
+    }
+
+    #photo-prev { left: 12px; }
+    #photo-next { right: 12px; }
+
+    .hidden {
+      display: none !important;
+    }
+
     #title {
       position: fixed;
       top: 18px;
@@ -168,6 +438,27 @@
         width: 36px;
         height: 36px;
       }
+      #media-controls {
+        top: 12px;
+        right: 12px;
+        gap: 6px;
+      }
+      select.media-chip {
+        max-width: 130px;
+        padding: 6px 8px;
+        font-size: 10.5px;
+      }
+      #song-label {
+        max-width: 112px;
+        font-size: 10.5px;
+        padding: 6px 10px;
+      }
+      .anther-hotspot {
+        width: 28px;
+        height: 28px;
+        margin-left: -14px;
+        margin-top: -14px;
+      }
     }
   </style>
   <script type="importmap">
@@ -185,6 +476,50 @@
 
   <h1 id="title">A lily bouquet, made of code</h1>
 
+  <div id="media-controls">
+    <select id="song-select" class="media-chip hidden" aria-label="Assign song to focused flower"></select>
+    <button id="btn-copy-config" class="media-chip hidden" type="button">Copy Config</button>
+    <span id="song-label" class="media-chip hidden"></span>
+    <button id="btn-mute" class="media-chip" type="button" aria-label="Toggle audio mute" title="Mute / Unmute">♪</button>
+  </div>
+
+  <div id="anther-layer" aria-label="Flower anther photo hotspots"></div>
+
+  <div id="photo-modal" class="media-modal" role="dialog" aria-modal="true" aria-label="Flower photo">
+    <div class="media-card">
+      <div class="media-card-header">
+        <span id="photo-title">Flower 1</span>
+        <span id="photo-counter">1 / 5</span>
+        <button id="photo-close" class="modal-close" type="button" aria-label="Close photo">×</button>
+      </div>
+      <div class="media-stage">
+        <img id="photo-img" alt="Flower memory" />
+        <div id="photo-fallback" class="media-fallback">
+          <span>Photo placeholder — add your image at:</span>
+          <code id="photo-fallback-path">media/photos/flower-1/1.jpg</code>
+        </div>
+        <button id="photo-prev" class="lightbox-nav" type="button" aria-label="Previous photo">‹</button>
+        <button id="photo-next" class="lightbox-nav" type="button" aria-label="Next photo">›</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="video-modal" class="media-modal" role="dialog" aria-modal="true" aria-label="Butterfly video">
+    <div class="media-card">
+      <div class="media-card-header">
+        <span>Butterfly Video</span>
+        <button id="video-close" class="modal-close" type="button" aria-label="Close video">×</button>
+      </div>
+      <div class="media-stage">
+        <video id="butterfly-video" controls playsinline></video>
+        <div id="video-fallback" class="media-fallback">
+          <span>Video placeholder — add your video at:</span>
+          <code id="video-fallback-path">media/video/butterfly.mp4</code>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="hud" aria-live="off">
     <div class="row">
       <span id="hud-rot">rotation 000.00°</span>
@@ -200,6 +535,124 @@
 
   <script type="module">
     import * as THREE from 'three';
+
+    // =========================================================================
+    // 0. BOUQUET MEDIA CONFIG (Edit paths/titles here or use ?edit=1 + Copy Config)
+    // =========================================================================
+    const BOUQUET_MEDIA_CONFIG = {
+      butterflyVideo: 'media/video/butterfly.mp4',
+      songs: [
+        { title: 'Song 1 — Soft Piano', path: 'media/music/song-1.mp3' },
+        { title: 'Song 2 — Golden Hour', path: 'media/music/song-2.mp3' },
+        { title: 'Song 3 — Late Night', path: 'media/music/song-3.mp3' },
+        { title: 'Song 4 — Sweet Memory', path: 'media/music/song-4.mp3' },
+      ],
+      flowers: {
+        'flower-1': {
+          label: 'Lily I',
+          song: 'media/music/song-1.mp3',
+          photos: [
+            'media/photos/flower-1/1.jpg',
+            'media/photos/flower-1/2.jpg',
+            'media/photos/flower-1/3.jpg',
+            'media/photos/flower-1/4.jpg',
+            'media/photos/flower-1/5.jpg',
+          ],
+        },
+        'flower-2': {
+          label: 'Lily II',
+          song: 'media/music/song-2.mp3',
+          photos: [
+            'media/photos/flower-2/1.jpg',
+            'media/photos/flower-2/2.jpg',
+            'media/photos/flower-2/3.jpg',
+            'media/photos/flower-2/4.jpg',
+            'media/photos/flower-2/5.jpg',
+          ],
+        },
+        'flower-3': {
+          label: 'Lily III',
+          song: 'media/music/song-3.mp3',
+          photos: [
+            'media/photos/flower-3/1.jpg',
+            'media/photos/flower-3/2.jpg',
+            'media/photos/flower-3/3.jpg',
+            'media/photos/flower-3/4.jpg',
+            'media/photos/flower-3/5.jpg',
+          ],
+        },
+        'flower-4': {
+          label: 'Lily IV',
+          song: 'media/music/song-4.mp3',
+          photos: [
+            'media/photos/flower-4/1.jpg',
+            'media/photos/flower-4/2.jpg',
+            'media/photos/flower-4/3.jpg',
+            'media/photos/flower-4/4.jpg',
+            'media/photos/flower-4/5.jpg',
+          ],
+        },
+        'flower-5': {
+          label: 'Lily V',
+          song: 'media/music/song-1.mp3',
+          photos: [
+            'media/photos/flower-5/1.jpg',
+            'media/photos/flower-5/2.jpg',
+            'media/photos/flower-5/3.jpg',
+            'media/photos/flower-5/4.jpg',
+            'media/photos/flower-5/5.jpg',
+          ],
+        },
+        'flower-6': {
+          label: 'Lily VI',
+          song: 'media/music/song-2.mp3',
+          photos: [
+            'media/photos/flower-6/1.jpg',
+            'media/photos/flower-6/2.jpg',
+            'media/photos/flower-6/3.jpg',
+            'media/photos/flower-6/4.jpg',
+            'media/photos/flower-6/5.jpg',
+          ],
+        },
+        'flower-7': {
+          label: 'Lily VII',
+          song: 'media/music/song-3.mp3',
+          photos: [
+            'media/photos/flower-7/1.jpg',
+            'media/photos/flower-7/2.jpg',
+            'media/photos/flower-7/3.jpg',
+            'media/photos/flower-7/4.jpg',
+            'media/photos/flower-7/5.jpg',
+          ],
+        },
+        'flower-8': {
+          label: 'Lily VIII',
+          song: 'media/music/song-4.mp3',
+          photos: [
+            'media/photos/flower-8/1.jpg',
+            'media/photos/flower-8/2.jpg',
+            'media/photos/flower-8/3.jpg',
+            'media/photos/flower-8/4.jpg',
+            'media/photos/flower-8/5.jpg',
+          ],
+        },
+      },
+    };
+
+    const IS_CREATOR_MODE = new URLSearchParams(window.location.search).get('edit') === '1';
+    const STORAGE_KEY = 'bouquet_media_overrides_v1';
+
+    // Load saved Creator Mode song overrides from localStorage
+    if (IS_CREATOR_MODE) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        Object.keys(saved).forEach((flowerId) => {
+          if (BOUQUET_MEDIA_CONFIG.flowers[flowerId] && typeof saved[flowerId] === 'string') {
+            BOUQUET_MEDIA_CONFIG.flowers[flowerId].song = saved[flowerId];
+          }
+        });
+      } catch (_) {}
+    }
 
     // =========================================================================
     // 1. CONSTANTS & GPU WEBGL ASCII LETTER-GRID PIPELINE
@@ -228,7 +681,7 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.34;
+    renderer.toneMappingExposure = 1.52;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x000000);
@@ -353,11 +806,11 @@
           }
 
           // Proper linear -> sRGB conversion (single conversion, zero double-gamma crushing)
-          // then fast vibrancy boost: gamma 0.80, saturation 1.32x, brightness 1.22x
+          // then fast vibrancy boost: gamma 0.72, saturation 1.38x, brightness 1.34x
           vec3 srgb = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
-          vec3 lifted = pow(max(srgb, vec3(0.0)), vec3(0.80));
+          vec3 lifted = pow(max(srgb, vec3(0.0)), vec3(0.72));
           float lum = dot(lifted, vec3(0.299, 0.587, 0.114));
-          vec3 boosted = clamp(mix(vec3(lum), lifted, 1.32), 0.0, 1.0) * 1.22;
+          vec3 boosted = clamp(mix(vec3(lum), lifted, 1.38), 0.0, 1.0) * 1.34;
           boosted = clamp(boosted, 0.0, 1.0);
 
           // Match exact cyclic character sequence CODE_CHARS[(c + r * 5) % CHAR_COUNT]
@@ -365,12 +818,12 @@
           float charIdx = mod(cell.x + rowTop * 5.0, uCharCount);
 
           // Slightly enlarged glyph UV + crisp alpha solidity so letters fill cells brightly
-          vec2 gUv = (cellUv - 0.5) * 0.88 + 0.5;
+          vec2 gUv = (cellUv - 0.5) * 0.86 + 0.5;
           float alpha = 0.0;
           if (gUv.x >= 0.0 && gUv.x <= 1.0 && gUv.y >= 0.0 && gUv.y <= 1.0) {
             float atlasU = (charIdx + gUv.x) / uCharCount;
             float rawA = texture2D(tGlyphs, vec2(atlasU, gUv.y)).a;
-            alpha = smoothstep(0.08, 0.72, rawA);
+            alpha = smoothstep(0.05, 0.65, rawA);
           }
 
           vec3 outCol = mix(uBgColor, boosted, alpha);
@@ -971,64 +1424,66 @@
     const roseGeoOuter = buildRosePetalGeo(0.128, 0.132, 0.92, 0.03);
     const leafGeo = buildLeafGeo(0.24, 0.1);
 
-    // Materials
+    // Materials (brightened so the whole bouquet glows vividly against #050505)
     const lilyMat = new THREE.MeshStandardMaterial({
       map: stargazerTex,
-      roughness: 0.34,
+      roughness: 0.32,
       metalness: 0.02,
-      emissive: new THREE.Color(0x2d0b1a),
-      emissiveIntensity: 0.42,
+      emissive: new THREE.Color(0x451228),
+      emissiveIntensity: 0.55,
       side: THREE.DoubleSide,
     });
-    const filamentMat = new THREE.MeshStandardMaterial({ color: 0xe2f3c4, roughness: 0.45 });
+    const filamentMat = new THREE.MeshStandardMaterial({ color: 0xeaf8d0, roughness: 0.42 });
     const antherMat = new THREE.MeshStandardMaterial({
-      color: 0xef6c18,
-      roughness: 0.62,
-      emissive: new THREE.Color(0x8a2c06),
-      emissiveIntensity: 0.55,
+      color: 0xff7b1f,
+      roughness: 0.58,
+      emissive: new THREE.Color(0xb03908),
+      emissiveIntensity: 0.68,
     });
-    const pistilMat = new THREE.MeshStandardMaterial({ color: 0xd9ecae, roughness: 0.45 });
-    const stigmaMat = new THREE.MeshStandardMaterial({ color: 0xa43462, roughness: 0.48 });
+    const pistilMat = new THREE.MeshStandardMaterial({ color: 0xe2f3b8, roughness: 0.42 });
+    const stigmaMat = new THREE.MeshStandardMaterial({ color: 0xbf3d72, roughness: 0.45 });
 
     const mauveRoseMat = new THREE.MeshStandardMaterial({
       map: mauveRoseTex,
-      roughness: 0.48,
-      emissive: new THREE.Color(0x260d14),
-      emissiveIntensity: 0.32,
+      roughness: 0.45,
+      emissive: new THREE.Color(0x3a1420),
+      emissiveIntensity: 0.42,
       side: THREE.DoubleSide,
     });
     const champagneRoseMat = new THREE.MeshStandardMaterial({
       map: champagneRoseTex,
-      roughness: 0.46,
-      emissive: new THREE.Color(0x241c11),
-      emissiveIntensity: 0.32,
+      roughness: 0.44,
+      emissive: new THREE.Color(0x362a19),
+      emissiveIntensity: 0.42,
       side: THREE.DoubleSide,
     });
     const leafMat = new THREE.MeshStandardMaterial({
-      color: 0x2f7036,
-      roughness: 0.58,
-      emissive: new THREE.Color(0x0c240f),
-      emissiveIntensity: 0.42,
+      color: 0x3b8a42,
+      roughness: 0.54,
+      emissive: new THREE.Color(0x123316),
+      emissiveIntensity: 0.48,
       side: THREE.DoubleSide,
     });
     const wrapMat = new THREE.MeshStandardMaterial({
       map: wrapTex,
-      roughness: 0.68,
-      emissive: new THREE.Color(0x1f1016),
-      emissiveIntensity: 0.22,
+      roughness: 0.64,
+      emissive: new THREE.Color(0x321a24),
+      emissiveIntensity: 0.34,
       side: THREE.DoubleSide,
     });
     const innerWrapMat = new THREE.MeshStandardMaterial({
       map: innerWrapTex,
-      roughness: 0.84,
+      roughness: 0.82,
+      emissive: new THREE.Color(0x1c0d14),
+      emissiveIntensity: 0.25,
       side: THREE.DoubleSide,
     });
     const ribbonMat = new THREE.MeshStandardMaterial({
-      color: 0xfbf2f5,
-      roughness: 0.22,
-      metalness: 0.08,
-      emissive: new THREE.Color(0x403439),
-      emissiveIntensity: 0.38,
+      color: 0xffffff,
+      roughness: 0.2,
+      metalness: 0.06,
+      emissive: new THREE.Color(0x5a4c52),
+      emissiveIntensity: 0.48,
       side: THREE.DoubleSide,
     });
 
@@ -1151,7 +1606,7 @@
     const rosePickGeo = new THREE.SphereGeometry(0.125, 8, 6);
     const pickDummyMat = new THREE.MeshBasicMaterial({ visible: true });
 
-    function createStargazerLily(pos, targetPos, scale = 1, phase = 0) {
+    function createStargazerLily(pos, targetPos, scale = 1, phase = 0, id = 'flower-1') {
       const group = new THREE.Group();
       group.position.copy(pos);
       // Orient outward from bouquet core
@@ -1172,7 +1627,8 @@
         petals.push({ mesh, baseTilt: isInner ? 0.02 : -0.06, idx: i });
       }
 
-      // 6 curved stamens + rust-orange anthers
+      // 6 curved stamens + rust-orange anthers (first 5 map to 5 clickable photo slots)
+      const anthers = [];
       for (let i = 0; i < 6; i++) {
         const sGroup = new THREE.Group();
         sGroup.rotation.y = (i / 6) * Math.PI * 2 + 0.25;
@@ -1182,6 +1638,7 @@
         ant.rotation.set(Math.PI * 0.42, 0.1, 0.2);
         sGroup.add(fil, ant);
         group.add(sGroup);
+        if (i < 5) anthers.push(ant);
       }
 
       // Central pistil & stigma
@@ -1197,7 +1654,7 @@
 
       group.userData.baseScale = scale;
       fullBouquetGroup.add(group);
-      const item = { group, kind: 'lily', petals, baseScale: scale, phase, delay: 0.12 + (phase % 0.45), focusDist: 0.86 };
+      const item = { id, group, kind: 'lily', petals, anthers, baseScale: scale, phase, delay: 0.12 + (phase % 0.45), focusDist: 0.86 };
       pickMesh.userData.flowerItem = item;
       pickTargets.push(pickMesh);
       animatedItems.push(item);
@@ -1279,7 +1736,8 @@
         new THREE.Vector3(...l.pos),
         new THREE.Vector3(...l.dir),
         l.scale,
-        i * 0.75
+        i * 0.75,
+        `flower-${i + 1}`
       )
     );
 
@@ -1335,10 +1793,10 @@
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.72 });
     const wingMat = new THREE.MeshStandardMaterial({
       map: wingTex,
-      roughness: 0.26,
-      metalness: 0.18,
-      emissive: new THREE.Color(0x1068b8),
-      emissiveIntensity: 0.72,
+      roughness: 0.24,
+      metalness: 0.16,
+      emissive: new THREE.Color(0x1680e0),
+      emissiveIntensity: 0.88,
       side: THREE.DoubleSide,
     });
 
@@ -1392,6 +1850,15 @@
     rightWingPivot.add(makeWingMesh(true, 1), makeWingMesh(false, 1));
     butterflyGroup.add(leftWingPivot, rightWingPivot);
     butterflyGroup.scale.setScalar(0.95);
+
+    // Reliable hidden click hit-sphere for the butterfly
+    const butterflyPickMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.26, 8, 6),
+      pickDummyMat
+    );
+    butterflyPickMesh.visible = false;
+    butterflyPickMesh.userData.isButterfly = true;
+    butterflyGroup.add(butterflyPickMesh);
 
     // Sparkling letter-dust particles rendered directly into sceneTarget as GPU Points
     // so the ASCII fragment shader turns every speck into a colored letter with zero CPU map work
@@ -1463,27 +1930,340 @@
     }
 
     // =========================================================================
-    // 6. STUDIO 3-POINT LIGHTING RIG
+    // 6. STUDIO 3-POINT LIGHTING RIG (BRIGHTENED)
     // =========================================================================
-    scene.add(new THREE.AmbientLight(0xfff5f8, 1.08));
-    scene.add(new THREE.HemisphereLight(0xfff4f8, 0x5c3444, 0.92));
+    scene.add(new THREE.AmbientLight(0xfff7fa, 1.35));
+    scene.add(new THREE.HemisphereLight(0xfff6fa, 0x704254, 1.15));
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf7, 2.85);
+    const keyLight = new THREE.DirectionalLight(0xfffcf9, 3.45);
     keyLight.position.set(2.4, 3.8, 3.4);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(512, 512);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xe4efff, 1.22);
+    const fillLight = new THREE.DirectionalLight(0xebf3ff, 1.6);
     fillLight.position.set(-3.2, 1.5, 2.2);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0xffcce0, 1.7);
+    const rimLight = new THREE.DirectionalLight(0xffd6e6, 2.15);
     rimLight.position.set(0.2, 2.5, -3.6);
     scene.add(rimLight);
 
     // =========================================================================
-    // 7. ANIMATION CHOREOGRAPHY, KNOT SPRING-BACK DRAG, ZOOM & FLOWER FOCUS
+    // 7A. MEDIA CONTROLLERS (AUDIO, ANTHER PHOTO LIGHTBOX, BUTTERFLY VIDEO)
+    // =========================================================================
+    const songSelect = document.getElementById('song-select');
+    const btnCopyConfig = document.getElementById('btn-copy-config');
+    const songLabel = document.getElementById('song-label');
+    const btnMute = document.getElementById('btn-mute');
+    const antherLayer = document.getElementById('anther-layer');
+
+    const photoModal = document.getElementById('photo-modal');
+    const photoTitle = document.getElementById('photo-title');
+    const photoCounter = document.getElementById('photo-counter');
+    const photoImg = document.getElementById('photo-img');
+    const photoFallback = document.getElementById('photo-fallback');
+    const photoFallbackPath = document.getElementById('photo-fallback-path');
+    const photoPrev = document.getElementById('photo-prev');
+    const photoNext = document.getElementById('photo-next');
+    const photoClose = document.getElementById('photo-close');
+
+    const videoModal = document.getElementById('video-modal');
+    const butterflyVideo = document.getElementById('butterfly-video');
+    const videoFallback = document.getElementById('video-fallback');
+    const videoFallbackPath = document.getElementById('video-fallback-path');
+    const videoClose = document.getElementById('video-close');
+
+    // Audio player for per-flower MP3 tracks
+    const flowerAudio = new Audio();
+    flowerAudio.loop = true;
+    flowerAudio.preload = 'none';
+    flowerAudio.volume = 0.65;
+    let audioMuted = false;
+    let activeSongPath = '';
+    let activeSongMissing = false;
+    let wasAudioPlayingBeforeVideo = false;
+    let pausedBeforeVideo = false;
+    let isVideoOpen = false;
+    let isPhotoOpen = false;
+    let activePhotoFlowerId = 'flower-1';
+    let activePhotoIndex = 0;
+
+    function getSongTitle(path) {
+      const match = BOUQUET_MEDIA_CONFIG.songs.find((s) => s.path === path);
+      return match ? match.title : path.split('/').pop();
+    }
+
+    function updateSongUI(flowerId) {
+      const cfg = flowerId ? BOUQUET_MEDIA_CONFIG.flowers[flowerId] : null;
+      const currentPath = cfg ? cfg.song : '';
+      if (IS_CREATOR_MODE) {
+        songSelect.classList.remove('hidden');
+        btnCopyConfig.classList.remove('hidden');
+        songLabel.classList.add('hidden');
+        if (currentPath) {
+          songSelect.value = currentPath;
+        }
+        songSelect.title = cfg ? `Assign song for ${cfg.label}` : 'Select a lily to assign song';
+      } else {
+        songSelect.classList.add('hidden');
+        btnCopyConfig.classList.add('hidden');
+        if (cfg && currentPath) {
+          songLabel.classList.remove('hidden');
+          songLabel.textContent = activeSongMissing
+            ? `Missing: ${currentPath.split('/').pop()}`
+            : `♪ ${getSongTitle(currentPath)}`;
+          songLabel.title = activeSongMissing ? `Drop MP3 at ${currentPath}` : getSongTitle(currentPath);
+        } else {
+          songLabel.classList.add('hidden');
+        }
+      }
+      btnMute.textContent = audioMuted ? '✕' : '♪';
+      btnMute.style.opacity = audioMuted ? '0.55' : '1';
+    }
+
+    // Populate Creator Mode dropdown
+    if (IS_CREATOR_MODE) {
+      BOUQUET_MEDIA_CONFIG.songs.forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = s.path;
+        opt.textContent = s.title;
+        songSelect.appendChild(opt);
+      });
+      songSelect.addEventListener('change', () => {
+        const targetId = (focusedFlower && focusedFlower.id) ? focusedFlower.id : 'flower-1';
+        if (!BOUQUET_MEDIA_CONFIG.flowers[targetId]) return;
+        const newPath = songSelect.value;
+        BOUQUET_MEDIA_CONFIG.flowers[targetId].song = newPath;
+        // Persist in localStorage for Creator Mode
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          saved[targetId] = newPath;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+        } catch (_) {}
+        if (focusedFlower && focusedFlower.id === targetId) {
+          playFlowerSong(targetId);
+        }
+      });
+
+      btnCopyConfig.addEventListener('click', async () => {
+        const text = `const BOUQUET_MEDIA_CONFIG = ${JSON.stringify(BOUQUET_MEDIA_CONFIG, null, 2)};`;
+        try {
+          await navigator.clipboard.writeText(text);
+          btnCopyConfig.textContent = 'Copied!';
+        } catch (_) {
+          window.prompt('Copy BOUQUET_MEDIA_CONFIG:', text);
+          btnCopyConfig.textContent = 'Copied!';
+        }
+        setTimeout(() => { btnCopyConfig.textContent = 'Copy Config'; }, 1600);
+      });
+    }
+
+    flowerAudio.addEventListener('error', () => {
+      activeSongMissing = true;
+      updateSongUI(focusedFlower ? focusedFlower.id : null);
+    });
+
+    function playFlowerSong(flowerId) {
+      const cfg = flowerId ? BOUQUET_MEDIA_CONFIG.flowers[flowerId] : null;
+      if (!cfg || !cfg.song) {
+        updateSongUI(null);
+        return;
+      }
+      activeSongMissing = false;
+      if (activeSongPath !== cfg.song) {
+        activeSongPath = cfg.song;
+        flowerAudio.src = cfg.song;
+      }
+      flowerAudio.muted = audioMuted;
+      flowerAudio.play().catch(() => {
+        // Missing file or blocked autoplay handled silently without console error spam
+        if (flowerAudio.error) {
+          activeSongMissing = true;
+        }
+        updateSongUI(flowerId);
+      });
+      updateSongUI(flowerId);
+    }
+
+    function stopFlowerSong() {
+      flowerAudio.pause();
+      updateSongUI(null);
+    }
+
+    btnMute.addEventListener('click', () => {
+      audioMuted = !audioMuted;
+      flowerAudio.muted = audioMuted;
+      updateSongUI(focusedFlower ? focusedFlower.id : null);
+    });
+
+    updateSongUI(null);
+
+    // 5 Projected Clickable Anther Hotspots (reused DOM nodes — zero GC per frame)
+    const antherButtons = [];
+    for (let i = 0; i < 5; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'anther-hotspot';
+      btn.textContent = String(i + 1);
+      btn.setAttribute('aria-label', `Open photo ${i + 1} of 5`);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (focusedFlower && focusedFlower.kind === 'lily') {
+          openPhotoLightbox(focusedFlower.id, i);
+        }
+      });
+      antherLayer.appendChild(btn);
+      antherButtons.push(btn);
+    }
+
+    const _antherWorldPos = new THREE.Vector3();
+    function updateAntherHotspots() {
+      const show = Boolean(focusedFlower && focusedFlower.kind === 'lily' && !isPhotoOpen && !isVideoOpen);
+      if (!show) {
+        for (let i = 0; i < 5; i++) {
+          antherButtons[i].classList.remove('active');
+        }
+        return;
+      }
+      const anthers = focusedFlower.anthers;
+      for (let i = 0; i < 5; i++) {
+        const btn = antherButtons[i];
+        const ant = anthers && anthers[i];
+        if (!ant) {
+          btn.classList.remove('active');
+          continue;
+        }
+        ant.getWorldPosition(_antherWorldPos);
+        _antherWorldPos.project(camera);
+        if (_antherWorldPos.z < -1 || _antherWorldPos.z > 1) {
+          btn.classList.remove('active');
+          continue;
+        }
+        const sx = (_antherWorldPos.x * 0.5 + 0.5) * viewW;
+        const sy = (-_antherWorldPos.y * 0.5 + 0.5) * viewH;
+        btn.style.left = `${sx.toFixed(1)}px`;
+        btn.style.top = `${sy.toFixed(1)}px`;
+        btn.classList.add('active');
+      }
+    }
+
+    // Photo Lightbox
+    function renderPhotoSlide() {
+      const cfg = BOUQUET_MEDIA_CONFIG.flowers[activePhotoFlowerId] || BOUQUET_MEDIA_CONFIG.flowers['flower-1'];
+      const photos = cfg.photos;
+      const idx = ((activePhotoIndex % photos.length) + photos.length) % photos.length;
+      activePhotoIndex = idx;
+      const path = photos[idx];
+
+      photoTitle.textContent = `${cfg.label} · Memory ${idx + 1}`;
+      photoCounter.textContent = `${idx + 1} / ${photos.length}`;
+      photoFallbackPath.textContent = path;
+      photoFallback.classList.remove('show');
+      photoImg.style.display = 'block';
+      photoImg.src = path;
+    }
+
+    photoImg.addEventListener('error', () => {
+      photoImg.style.display = 'none';
+      photoFallback.classList.add('show');
+    });
+
+    photoImg.addEventListener('load', () => {
+      photoFallback.classList.remove('show');
+      photoImg.style.display = 'block';
+    });
+
+    function openPhotoLightbox(flowerId, index) {
+      activePhotoFlowerId = flowerId;
+      activePhotoIndex = index;
+      isPhotoOpen = true;
+      renderPhotoSlide();
+      photoModal.classList.add('open');
+      updateAntherHotspots();
+    }
+
+    function closePhotoLightbox() {
+      if (!isPhotoOpen) return;
+      isPhotoOpen = false;
+      photoModal.classList.remove('open');
+      updateAntherHotspots();
+    }
+
+    photoPrev.addEventListener('click', (e) => {
+      e.stopPropagation();
+      activePhotoIndex -= 1;
+      renderPhotoSlide();
+    });
+
+    photoNext.addEventListener('click', (e) => {
+      e.stopPropagation();
+      activePhotoIndex += 1;
+      renderPhotoSlide();
+    });
+
+    photoClose.addEventListener('click', closePhotoLightbox);
+    photoModal.addEventListener('click', (e) => {
+      if (e.target === photoModal) closePhotoLightbox();
+    });
+
+    // Butterfly Video Modal
+    let videoErrorBound = false;
+    function openButterflyVideo() {
+      if (isVideoOpen) return;
+      isVideoOpen = true;
+      pausedBeforeVideo = paused;
+      wasAudioPlayingBeforeVideo = !flowerAudio.paused;
+      if (wasAudioPlayingBeforeVideo) flowerAudio.pause();
+      paused = true;
+
+      const vPath = BOUQUET_MEDIA_CONFIG.butterflyVideo;
+      videoFallbackPath.textContent = vPath;
+      videoFallback.classList.remove('show');
+      butterflyVideo.style.display = 'block';
+
+      if (!videoErrorBound) {
+        videoErrorBound = true;
+        butterflyVideo.addEventListener('error', () => {
+          butterflyVideo.style.display = 'none';
+          videoFallback.classList.add('show');
+        });
+      }
+
+      if (butterflyVideo.getAttribute('src') !== vPath) {
+        butterflyVideo.setAttribute('src', vPath);
+      }
+      butterflyVideo.currentTime = 0;
+      videoModal.classList.add('open');
+      updateAntherHotspots();
+      butterflyVideo.play().catch(() => {
+        if (butterflyVideo.error) {
+          butterflyVideo.style.display = 'none';
+          videoFallback.classList.add('show');
+        }
+      });
+    }
+
+    function closeButterflyVideo() {
+      if (!isVideoOpen) return;
+      isVideoOpen = false;
+      butterflyVideo.pause();
+      videoModal.classList.remove('open');
+      paused = pausedBeforeVideo;
+      if (wasAudioPlayingBeforeVideo && focusedFlower && !audioMuted) {
+        flowerAudio.play().catch(() => {});
+      }
+      forceRedraw = true;
+      updateAntherHotspots();
+    }
+
+    videoClose.addEventListener('click', closeButterflyVideo);
+    videoModal.addEventListener('click', (e) => {
+      if (e.target === videoModal) closeButterflyVideo();
+    });
+
+    // =========================================================================
+    // 7B. ANIMATION CHOREOGRAPHY, KNOT SPRING-BACK DRAG, ZOOM & FLOWER FOCUS
     // =========================================================================
     const BLOOM_DURATION = 6.2; // seconds from 0% -> 100%
     const DEFAULT_ZOOM_Z = 2.75;
@@ -1523,23 +2303,33 @@
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     const occlusionMeshes = [wrapMeshMain, wrapMeshFront, wrapMeshBack];
-    const allPickables = [...pickTargets, ...occlusionMeshes];
+    const allPickables = [butterflyPickMesh, ...pickTargets, ...occlusionMeshes];
     const pickHitBuffer = [];
+    let hoveringButterfly = false;
 
-    function pickFlowerAt(clientX, clientY) {
-      if (simTime / BLOOM_DURATION < 0.5) return null;
+    function pickTargetAt(clientX, clientY) {
       pointerNdc.x = (clientX / viewW) * 2 - 1;
       pointerNdc.y = -(clientY / viewH) * 2 + 1;
       pivotGroup.updateMatrixWorld(true);
+      butterflyGroup.updateMatrixWorld(true);
 
-      for (let i = 0; i < pickTargets.length; i++) pickTargets[i].visible = true;
+      butterflyPickMesh.visible = true;
+      const allowFlowers = simTime / BLOOM_DURATION >= 0.5;
+      if (allowFlowers) {
+        for (let i = 0; i < pickTargets.length; i++) pickTargets[i].visible = true;
+      }
       raycaster.setFromCamera(pointerNdc, camera);
       pickHitBuffer.length = 0;
-      raycaster.intersectObjects(allPickables, false, pickHitBuffer);
-      for (let i = 0; i < pickTargets.length; i++) pickTargets[i].visible = false;
+      raycaster.intersectObjects(allowFlowers ? allPickables : [butterflyPickMesh], false, pickHitBuffer);
+      butterflyPickMesh.visible = false;
+      if (allowFlowers) {
+        for (let i = 0; i < pickTargets.length; i++) pickTargets[i].visible = false;
+      }
 
-      if (pickHitBuffer.length > 0 && pickHitBuffer[0].object.userData.flowerItem) {
-        return pickHitBuffer[0].object.userData.flowerItem;
+      if (pickHitBuffer.length > 0) {
+        const hitObj = pickHitBuffer[0].object;
+        if (hitObj.userData.isButterfly) return { type: 'butterfly' };
+        if (hitObj.userData.flowerItem) return { type: 'flower', item: hitObj.userData.flowerItem };
       }
       return null;
     }
@@ -1553,15 +2343,23 @@
       btnBack.classList.add('visible');
       displayCanvas.style.cursor = 'grab';
       forceRedraw = true;
+      if (item.kind === 'lily') {
+        playFlowerSong(item.id);
+      } else {
+        updateSongUI(null);
+      }
     }
 
     function exitFlowerFocus() {
       if (!focusedFlower) return;
       focusedFlower = null;
       focusZoomOffset = 0;
+      closePhotoLightbox();
+      stopFlowerSong();
       updateGridResolution(currentZoomZ < 1.92);
       btnBack.classList.remove('visible');
       forceRedraw = true;
+      updateAntherHotspots();
     }
 
     function resetBloom() {
@@ -1580,8 +2378,16 @@
     btnBack.addEventListener('click', exitFlowerFocus);
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && focusedFlower) {
-        exitFlowerFocus();
+      if (e.key === 'Escape') {
+        if (isVideoOpen) closeButterflyVideo();
+        else if (isPhotoOpen) closePhotoLightbox();
+        else if (focusedFlower) exitFlowerFocus();
+      } else if (isPhotoOpen && e.key === 'ArrowLeft') {
+        activePhotoIndex -= 1;
+        renderPhotoSlide();
+      } else if (isPhotoOpen && e.key === 'ArrowRight') {
+        activePhotoIndex += 1;
+        renderPhotoSlide();
       }
     });
 
@@ -1630,8 +2436,14 @@
           forceRedraw = true;
         }
       } else if (!isDragging) {
-        const hoverItem = pickFlowerAt(e.clientX, e.clientY);
-        displayCanvas.style.cursor = hoverItem ? 'pointer' : 'grab';
+        const hover = pickTargetAt(e.clientX, e.clientY);
+        const nowHoverButterfly = Boolean(hover && hover.type === 'butterfly');
+        if (nowHoverButterfly !== hoveringButterfly) {
+          hoveringButterfly = nowHoverButterfly;
+          wingMat.emissiveIntensity = hoveringButterfly ? 1.45 : 0.88;
+          forceRedraw = true;
+        }
+        displayCanvas.style.cursor = hover ? 'pointer' : 'grab';
       }
     });
 
@@ -1645,9 +2457,11 @@
       displayCanvas.style.cursor = 'grab';
 
       if (totalDragDist < 6) {
-        const clicked = pickFlowerAt(e.clientX, e.clientY);
-        if (clicked) {
-          enterFlowerFocus(clicked);
+        const hit = pickTargetAt(e.clientX, e.clientY);
+        if (hit && hit.type === 'butterfly') {
+          openButterflyVideo();
+        } else if (hit && hit.type === 'flower') {
+          enterFlowerFocus(hit.item);
         }
       }
     }
@@ -1962,6 +2776,9 @@
       // Pass 2: Full-screen fragment shader draws colored ILOVEYOUHRIT glyphs from atlas
       renderer.setRenderTarget(null);
       renderer.render(asciiScene, asciiCam);
+
+      // Keep projected anther photo hotspots synced cleanly with focused lily
+      updateAntherHotspots();
 
       // Throttled non-blocking HUD letter count via tiny 64x40 downsample buffer
       if (now - lastCountTime >= 260) {
