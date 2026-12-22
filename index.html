@@ -202,14 +202,12 @@
     import * as THREE from 'three';
 
     // =========================================================================
-    // 1. CONSTANTS & ASCII LETTER-GRID SETUP
+    // 1. CONSTANTS & GPU WEBGL ASCII LETTER-GRID PIPELINE
     // =========================================================================
     const CODE_CHARS = 'ILOVEYOUHRIT';
-    const BG_HEX = '#050505';
+    const CHAR_COUNT = CODE_CHARS.length;
 
     const displayCanvas = document.getElementById('ascii-canvas');
-    const ctx = displayCanvas.getContext('2d', { alpha: false });
-
     const hudRot = document.getElementById('hud-rot');
     const hudBloom = document.getElementById('hud-bloom');
     const hudLetters = document.getElementById('hud-letters');
@@ -217,19 +215,18 @@
     const btnBloom = document.getElementById('btn-bloom');
     const btnBack = document.getElementById('btn-back');
 
-    // Offscreen WebGL Renderer (no polygons ever shown directly on screen)
-    const glCanvas = document.createElement('canvas');
+    // Single WebGLRenderer directly on displayCanvas (zero readPixels/fillText CPU stall!)
     const renderer = new THREE.WebGLRenderer({
-      canvas: glCanvas,
-      antialias: true,
+      canvas: displayCanvas,
+      antialias: false,
       alpha: false,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     renderer.setClearColor(0x000000, 1);
-    renderer.setPixelRatio(1);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.24;
 
@@ -237,54 +234,193 @@
     scene.background = new THREE.Color(0x000000);
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 30);
-    camera.position.set(0, 0.24, 3.05);
+    camera.position.set(0, 0.24, 2.75);
 
-    // Pre-allocated RGB LUT (5-bit per channel = 32768 cached CSS strings) + 256-entry gamma LUT -> 0 GC per frame
-    const GAMMA_LUT = new Float32Array(256);
-    for (let i = 0; i < 256; i++) {
-      GAMMA_LUT[i] = Math.pow(i / 255, 0.82);
-    }
-    const rgbCache = new Array(32768);
-    function getCachedRgb(r, g, b) {
-      const k = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-      let s = rgbCache[k];
-      if (!s) {
-        s = `rgb(${r},${g},${b})`;
-        rgbCache[k] = s;
+    // Build crisp offscreen glyph texture atlas for CODE_CHARS ('ILOVEYOUHRIT')
+    const ATLAS_CELL_W = 64;
+    const ATLAS_CELL_H = 72;
+    const glyphCanvas = document.createElement('canvas');
+    glyphCanvas.width = ATLAS_CELL_W * CHAR_COUNT;
+    glyphCanvas.height = ATLAS_CELL_H;
+    const glyphCtx = glyphCanvas.getContext('2d');
+
+    function paintGlyphAtlas() {
+      glyphCtx.clearRect(0, 0, glyphCanvas.width, glyphCanvas.height);
+      glyphCtx.fillStyle = '#ffffff';
+      glyphCtx.font = `600 ${Math.round(ATLAS_CELL_H * 0.84)}px 'IBM Plex Mono', ui-monospace, monospace`;
+      glyphCtx.textAlign = 'center';
+      glyphCtx.textBaseline = 'middle';
+      for (let i = 0; i < CHAR_COUNT; i++) {
+        glyphCtx.fillText(CODE_CHARS[i], i * ATLAS_CELL_W + ATLAS_CELL_W * 0.5, ATLAS_CELL_H * 0.52);
       }
-      return s;
     }
+    paintGlyphAtlas();
+
+    const glyphAtlasTex = new THREE.CanvasTexture(glyphCanvas);
+    glyphAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
+    glyphAtlasTex.magFilter = THREE.LinearFilter;
+    glyphAtlasTex.generateMipmaps = true;
+    glyphAtlasTex.wrapS = THREE.ClampToEdgeWrapping;
+    glyphAtlasTex.wrapT = THREE.ClampToEdgeWrapping;
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        paintGlyphAtlas();
+        glyphAtlasTex.needsUpdate = true;
+        forceRedraw = true;
+      });
+    }
+
+    // Offscreen 3D scene render target (1 texel = 1 monospace grid cell)
+    const sceneTarget = new THREE.WebGLRenderTarget(160, 100, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+
+    // Tiny downsample render target solely for non-blocking HUD letter count estimation
+    const COUNT_W = 64;
+    const COUNT_H = 40;
+    const countTarget = new THREE.WebGLRenderTarget(COUNT_W, COUNT_H, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
+    const countBuffer = new Uint8Array(COUNT_W * COUNT_H * 4);
+    const countScene = new THREE.Scene();
+    const countCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const countMat = new THREE.MeshBasicMaterial({ map: sceneTarget.texture });
+    countScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), countMat));
+
+    // Full-screen GPU ASCII shader pass
+    const asciiScene = new THREE.Scene();
+    const asciiCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const asciiMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tScene: { value: sceneTarget.texture },
+        tGlyphs: { value: glyphAtlasTex },
+        uGrid: { value: new THREE.Vector2(160, 100) },
+        uView: { value: new THREE.Vector2(1280, 720) },
+        uCellSize: { value: new THREE.Vector2(5, 6) },
+        uCharCount: { value: CHAR_COUNT },
+        uBgColor: { value: new THREE.Color(0x050505) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tScene;
+        uniform sampler2D tGlyphs;
+        uniform vec2 uGrid;
+        uniform vec2 uView;
+        uniform vec2 uCellSize;
+        uniform float uCharCount;
+        uniform vec3 uBgColor;
+        varying vec2 vUv;
+
+        void main() {
+          vec2 gridPixel = uGrid * uCellSize;
+          vec2 offset = (uView - gridPixel) * 0.5;
+          vec2 pos = vUv * uView - offset;
+
+          if (pos.x < 0.0 || pos.y < 0.0 || pos.x >= gridPixel.x || pos.y >= gridPixel.y) {
+            gl_FragColor = vec4(uBgColor, 1.0);
+            return;
+          }
+
+          vec2 cellF = pos / uCellSize;
+          vec2 cell = floor(cellF);
+          vec2 cellUv = fract(cellF);
+
+          // Sample the single 3D scene texel for this character cell
+          vec2 sampleUv = (cell + 0.5) / uGrid;
+          vec3 col = texture2D(tScene, sampleUv).rgb;
+
+          float maxCh = max(col.r, max(col.g, col.b));
+          if (maxCh <= 0.0235) {
+            gl_FragColor = vec4(uBgColor, 1.0);
+            return;
+          }
+
+          // Convert linear WebGLRenderTarget output -> sRGB, then apply vibrancy lift
+          vec3 srgb = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+          vec3 lifted = pow(max(srgb, vec3(0.0)), vec3(0.82));
+          float lum = dot(lifted, vec3(0.299, 0.587, 0.114));
+          vec3 boosted = clamp(mix(vec3(lum), lifted, 1.26), 0.0, 1.0) * 1.15;
+          boosted = clamp(boosted, 0.0, 1.0);
+
+          // Match exact cyclic character sequence CODE_CHARS[(c + r * 5) % CHAR_COUNT]
+          float rowTop = (uGrid.y - 1.0) - cell.y;
+          float charIdx = mod(cell.x + rowTop * 5.0, uCharCount);
+
+          // Slight zoom on glyph UV so characters sit tightly edge-to-edge
+          vec2 gUv = (cellUv - 0.5) * 0.92 + 0.5;
+          float alpha = 0.0;
+          if (gUv.x >= 0.0 && gUv.x <= 1.0 && gUv.y >= 0.0 && gUv.y <= 1.0) {
+            float atlasU = (charIdx + gUv.x) / uCharCount;
+            alpha = texture2D(tGlyphs, vec2(atlasU, gUv.y)).a;
+          }
+
+          vec3 outCol = mix(uBgColor, boosted, alpha);
+          gl_FragColor = vec4(outCol, 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+    });
+    asciiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), asciiMat));
 
     let viewW = window.innerWidth;
     let viewH = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let cellW = 7;
-    let cellH = 8;
+    let cellW = 5;
+    let cellH = 6;
     let cols = 160;
     let rows = 100;
-    let pixelBuffer = new Uint8Array(cols * rows * 4);
+    let closeUpActive = false;
+    let forceRedraw = true;
+
+    function updateGridResolution(isCloseUp) {
+      closeUpActive = isCloseUp;
+      // Slightly increase cell pitch (+1px) and cap active cells during close-up zoom to lock 60fps
+      const baseTarget = viewW < 640 ? 30000 : 54000;
+      const targetTotalCells = isCloseUp ? Math.min(baseTarget, 26000) : baseTarget;
+      const rawCellH = Math.sqrt((viewW * viewH) / targetTotalCells) * 1.08;
+      const baseCellH = Math.max(viewW < 640 ? 3.7 : 4.2, Math.min(5.6, rawCellH));
+      cellH = isCloseUp ? Math.min(7.2, baseCellH + 1.0) : baseCellH;
+      cellW = cellH * 0.85;
+
+      const nextCols = Math.max(48, Math.floor(viewW / cellW));
+      const nextRows = Math.max(48, Math.floor(viewH / cellH));
+      if (nextCols !== cols || nextRows !== rows) {
+        cols = nextCols;
+        rows = nextRows;
+        sceneTarget.setSize(cols, rows);
+        camera.aspect = (cols * cellW) / (rows * cellH);
+        camera.updateProjectionMatrix();
+        asciiMat.uniforms.uGrid.value.set(cols, rows);
+        asciiMat.uniforms.uCellSize.value.set(cellW, cellH);
+        forceRedraw = true;
+      }
+    }
 
     function resizeGrid() {
       viewW = window.innerWidth;
       viewH = window.innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      const targetTotalCells = viewW < 640 ? 30000 : 54000;
-      const rawCellH = Math.sqrt((viewW * viewH) / targetTotalCells) * 1.08;
-      cellH = Math.max(viewW < 640 ? 3.7 : 4.2, Math.min(5.6, rawCellH));
-      cellW = cellH * 0.85;
-
-      cols = Math.max(48, Math.floor(viewW / cellW));
-      rows = Math.max(48, Math.floor(viewH / cellH));
-
-      displayCanvas.width = Math.round(viewW * dpr);
-      displayCanvas.height = Math.round(viewH * dpr);
-
-      renderer.setSize(cols, rows, false);
-      camera.aspect = (cols * cellW) / (rows * cellH);
-      camera.updateProjectionMatrix();
-
-      pixelBuffer = new Uint8Array(cols * rows * 4);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(viewW, viewH, false);
+      asciiMat.uniforms.uView.value.set(viewW, viewH);
+      cols = 0; // force target resize
+      updateGridResolution(closeUpActive);
+      forceRedraw = true;
     }
 
     resizeGrid();
@@ -1249,31 +1385,73 @@
     butterflyGroup.add(leftWingPivot, rightWingPivot);
     butterflyGroup.scale.setScalar(0.95);
 
-    // Sparkling letter-dust particles emitted by the butterfly during intro assembly
-    const dustParticles = [];
+    // Sparkling letter-dust particles rendered directly into sceneTarget as GPU Points
+    // so the ASCII fragment shader turns every speck into a colored letter with zero CPU map work
+    const MAX_DUST = 280;
+    const dustPositions = new Float32Array(MAX_DUST * 3);
+    const dustColors = new Float32Array(MAX_DUST * 3);
+    const dustVx = new Float32Array(MAX_DUST);
+    const dustVy = new Float32Array(MAX_DUST);
+    const dustVz = new Float32Array(MAX_DUST);
+    const dustLife = new Float32Array(MAX_DUST);
+    const dustDecay = new Float32Array(MAX_DUST);
+    const dustBaseR = new Float32Array(MAX_DUST);
+    const dustBaseG = new Float32Array(MAX_DUST);
+    const dustBaseB = new Float32Array(MAX_DUST);
+    let dustWriteIdx = 0;
+
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    dustGeo.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
+    const dustMat = new THREE.PointsMaterial({
+      size: 1.5,
+      sizeAttenuation: false,
+      vertexColors: true,
+      depthWrite: false,
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    dustPoints.frustumCulled = false;
+    scene.add(dustPoints);
+
     const DUST_COLORS = [
-      [255, 255, 255],
-      [145, 235, 255],
-      [75, 195, 255],
-      [246, 210, 224],
+      [1.0, 1.0, 1.0],
+      [0.57, 0.92, 1.0],
+      [0.29, 0.76, 1.0],
+      [0.96, 0.82, 0.88],
     ];
+    let hasActiveDust = false;
+
+    function clearDust() {
+      dustLife.fill(0);
+      dustPositions.fill(-99);
+      dustColors.fill(0);
+      dustGeo.attributes.position.needsUpdate = true;
+      dustGeo.attributes.color.needsUpdate = true;
+      hasActiveDust = false;
+    }
+
     function spawnDustBurst(worldPos, count = 4) {
       for (let i = 0; i < count; i++) {
-        if (dustParticles.length > 280) dustParticles.shift();
+        const idx = dustWriteIdx;
+        dustWriteIdx = (dustWriteIdx + 1) % MAX_DUST;
         const col = DUST_COLORS[(Math.random() * DUST_COLORS.length) | 0];
-        dustParticles.push({
-          x: worldPos.x + (Math.random() - 0.5) * 0.18,
-          y: worldPos.y + (Math.random() - 0.5) * 0.16,
-          z: worldPos.z + (Math.random() - 0.5) * 0.18,
-          vx: (Math.random() - 0.5) * 0.22,
-          vy: (Math.random() - 0.5) * 0.18 + 0.05,
-          vz: (Math.random() - 0.5) * 0.18,
-          life: 1.0,
-          decay: 0.42 + Math.random() * 0.45,
-          rgb: col,
-          charIdx: (Math.random() * CODE_CHARS.length) | 0,
-        });
+        const i3 = idx * 3;
+        dustPositions[i3] = worldPos.x + (Math.random() - 0.5) * 0.18;
+        dustPositions[i3 + 1] = worldPos.y + (Math.random() - 0.5) * 0.16;
+        dustPositions[i3 + 2] = worldPos.z + (Math.random() - 0.5) * 0.18;
+        dustVx[idx] = (Math.random() - 0.5) * 0.22;
+        dustVy[idx] = (Math.random() - 0.5) * 0.18 + 0.05;
+        dustVz[idx] = (Math.random() - 0.5) * 0.18;
+        dustLife[idx] = 1.0;
+        dustDecay[idx] = 0.42 + Math.random() * 0.45;
+        dustBaseR[idx] = col[0];
+        dustBaseG[idx] = col[1];
+        dustBaseB[idx] = col[2];
+        dustColors[i3] = col[0];
+        dustColors[i3 + 1] = col[1];
+        dustColors[i3 + 2] = col[2];
       }
+      hasActiveDust = true;
     }
 
     // =========================================================================
@@ -1337,6 +1515,8 @@
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     const occlusionMeshes = [wrapMeshMain, wrapMeshFront, wrapMeshBack];
+    const allPickables = [...pickTargets, ...occlusionMeshes];
+    const pickHitBuffer = [];
 
     function pickFlowerAt(clientX, clientY) {
       if (simTime / BLOOM_DURATION < 0.5) return null;
@@ -1346,11 +1526,12 @@
 
       for (let i = 0; i < pickTargets.length; i++) pickTargets[i].visible = true;
       raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects([...pickTargets, ...occlusionMeshes], false);
+      pickHitBuffer.length = 0;
+      raycaster.intersectObjects(allPickables, false, pickHitBuffer);
       for (let i = 0; i < pickTargets.length; i++) pickTargets[i].visible = false;
 
-      if (hits.length > 0 && hits[0].object.userData.flowerItem) {
-        return hits[0].object.userData.flowerItem;
+      if (pickHitBuffer.length > 0 && pickHitBuffer[0].object.userData.flowerItem) {
+        return pickHitBuffer[0].object.userData.flowerItem;
       }
       return null;
     }
@@ -1360,15 +1541,19 @@
       focusZoomOffset = 0;
       dragYawVel = 0;
       dragPitchVel = 0;
+      updateGridResolution(true);
       btnBack.classList.add('visible');
       displayCanvas.style.cursor = 'grab';
+      forceRedraw = true;
     }
 
     function exitFlowerFocus() {
       if (!focusedFlower) return;
       focusedFlower = null;
       focusZoomOffset = 0;
+      updateGridResolution(currentZoomZ < 1.92);
       btnBack.classList.remove('visible');
+      forceRedraw = true;
     }
 
     function resetBloom() {
@@ -1379,7 +1564,9 @@
       dragYawVel = 0;
       dragPitchVel = 0;
       exitFlowerFocus();
-      dustParticles.length = 0;
+      clearDust();
+      renderer.shadowMap.needsUpdate = true;
+      forceRedraw = true;
     }
 
     btnBack.addEventListener('click', exitFlowerFocus);
@@ -1393,6 +1580,7 @@
     btnPause.addEventListener('click', () => {
       paused = !paused;
       btnPause.textContent = paused ? 'Resume' : 'Pause';
+      forceRedraw = true;
     });
 
     btnBloom.addEventListener('click', () => {
@@ -1431,6 +1619,7 @@
         if (!focusedFlower) {
           dragYaw += dx * 0.0085;
           dragPitch = THREE.MathUtils.clamp(dragPitch + dy * 0.0065, -0.78, 0.78);
+          forceRedraw = true;
         }
       } else if (!isDragging) {
         const hoverItem = pickFlowerAt(e.clientX, e.clientY);
@@ -1477,6 +1666,7 @@
             MAX_ZOOM_Z
           );
         }
+        forceRedraw = true;
       },
       { passive: false }
     );
@@ -1492,17 +1682,34 @@
     const _flowerWorldPos = new THREE.Vector3();
     const _flowerWorldQuat = new THREE.Quaternion();
     const _flowerNormal = new THREE.Vector3();
+    const _bfPos = new THREE.Vector3();
+    const _bfLook = new THREE.Vector3();
     const _bfWorldPos = new THREE.Vector3();
     const _bfWorldLook = new THREE.Vector3();
+    const _upVec = new THREE.Vector3(0, 1, 0);
+
+    let lastCamPosX = NaN;
+    let lastCamPosY = NaN;
+    let lastCamPosZ = NaN;
+    let lastCamLookX = NaN;
+    let lastCamLookY = NaN;
+    let lastCamLookZ = NaN;
+    let lastCountTime = 0;
+    let focusSettledCountDone = false;
+    let lastRotStr = '';
+    let lastBloomStr = '';
+    let shadowFrameTick = 0;
 
     function updateScene(dt) {
       const canRunIdle = !paused && !focusedFlower;
+      let sceneDirty = forceRedraw;
 
       // 1. Advance bloom, rotation, breathing, and spring-back only when not paused & not flower-locked
       if (canRunIdle) {
         simTime += dt;
         const rotSpeedDeg = 10.5;
         autoRotDeg = (autoRotDeg + rotSpeedDeg * dt) % 360;
+        sceneDirty = true;
 
         // Smooth spring-back toward 0 when user releases drag
         if (!isDragging) {
@@ -1527,27 +1734,34 @@
       const rawBloom = Math.min(1, simTime / BLOOM_DURATION);
       const bloomPct = Math.round(rawBloom * 100);
 
-      const budVis = Math.max(0, 1 - rawBloom * 3.8);
-      seedBudGroup.visible = budVis > 0.01;
-      seedBudGroup.scale.setScalar(0.85 * budVis);
+      if (canRunIdle || forceRedraw) {
+        const budVis = Math.max(0, 1 - rawBloom * 3.8);
+        seedBudGroup.visible = budVis > 0.01;
+        seedBudGroup.scale.setScalar(0.85 * budVis);
 
-      const wrapScale = easeOutCubic(THREE.MathUtils.clamp((rawBloom - 0.05) / 0.65, 0.001, 1));
-      wrapGroup.scale.set(wrapScale, THREE.MathUtils.lerp(0.25, 1, wrapScale), wrapScale);
+        const wrapScale = easeOutCubic(THREE.MathUtils.clamp((rawBloom - 0.05) / 0.65, 0.001, 1));
+        wrapGroup.scale.set(wrapScale, THREE.MathUtils.lerp(0.25, 1, wrapScale), wrapScale);
 
-      for (let i = 0; i < animatedItems.length; i++) {
-        const item = animatedItems[i];
-        const localT = THREE.MathUtils.clamp((rawBloom - item.delay) / (1 - item.delay), 0.001, 1);
-        const eased = easeOutCubic(localT);
-        const breath = 1 + Math.sin(simTime * 1.45 + item.phase) * 0.018 * rawBloom;
-        item.group.scale.setScalar(item.baseScale * eased * breath);
+        for (let i = 0; i < animatedItems.length; i++) {
+          const item = animatedItems[i];
+          const localT = THREE.MathUtils.clamp((rawBloom - item.delay) / (1 - item.delay), 0.001, 1);
+          const eased = easeOutCubic(localT);
+          const breath = 1 + Math.sin(simTime * 1.45 + item.phase) * 0.018 * rawBloom;
+          item.group.scale.setScalar(item.baseScale * eased * breath);
 
-        if (item.kind === 'lily') {
-          const openAmt = THREE.MathUtils.lerp(0.55, 0, eased);
-          const sway = Math.sin(simTime * 1.3 + item.phase) * 0.032 * rawBloom;
-          for (let p = 0; p < item.petals.length; p++) {
-            const pt = item.petals[p];
-            pt.mesh.rotation.x = pt.baseTilt - openAmt + sway * (p % 2 === 0 ? 1 : 0.7);
+          if (item.kind === 'lily') {
+            const openAmt = THREE.MathUtils.lerp(0.55, 0, eased);
+            const sway = Math.sin(simTime * 1.3 + item.phase) * 0.032 * rawBloom;
+            for (let p = 0; p < item.petals.length; p++) {
+              const pt = item.petals[p];
+              pt.mesh.rotation.x = pt.baseTilt - openAmt + sway * (p % 2 === 0 ? 1 : 0.7);
+            }
           }
+        }
+
+        // Update shadows only while the bouquet is actually blooming or rotating (never during zoom-in lerp!)
+        if (rawBloom < 0.99 || (++shadowFrameTick % 4 === 0)) {
+          renderer.shadowMap.needsUpdate = true;
         }
       }
 
@@ -1557,14 +1771,26 @@
       pivotGroup.updateMatrixWorld(true);
 
       // 4. Camera framing: either locked on clicked flower OR smoothly honoring user's zoom level
+      const prevZoomZ = currentZoomZ;
       currentZoomZ = THREE.MathUtils.damp(currentZoomZ, targetZoomZ, 9.5, dt);
+      if (Math.abs(currentZoomZ - prevZoomZ) > 0.0004) {
+        sceneDirty = true;
+      }
+
+      // Dynamically cap active grid resolution when zoomed in past threshold
+      if (!focusedFlower) {
+        const shouldCloseUp = currentZoomZ < 1.92;
+        if (shouldCloseUp !== closeUpActive) {
+          updateGridResolution(shouldCloseUp);
+          sceneDirty = true;
+        }
+      }
 
       if (focusedFlower) {
         focusedFlower.group.getWorldPosition(_flowerWorldPos);
         focusedFlower.group.getWorldQuaternion(_flowerWorldQuat);
-        _flowerNormal.set(0, 1, 0).applyQuaternion(_flowerWorldQuat).normalize();
+        _flowerNormal.copy(_upVec).applyQuaternion(_flowerWorldQuat).normalize();
 
-        // Keep slight upward tilt so lily throat & stamens frame naturally
         const targetDist = Math.max(0.45, focusedFlower.focusDist + focusZoomOffset);
         camGoalLook.copy(_flowerWorldPos).addScaledVector(_flowerNormal, focusedFlower.kind === 'lily' ? 0.07 : 0.03);
         camGoalPos.copy(camGoalLook).addScaledVector(_flowerNormal, targetDist);
@@ -1575,185 +1801,183 @@
       }
 
       const camSmooth = focusedFlower ? 6.8 : 8.5;
-      camCurrentPos.lerp(camGoalPos, 1 - Math.exp(-camSmooth * dt));
-      camCurrentLook.lerp(camGoalLook, 1 - Math.exp(-camSmooth * dt));
-      camera.position.copy(camCurrentPos);
-      camera.lookAt(camCurrentLook);
+      const lerpAlpha = 1 - Math.exp(-camSmooth * dt);
+      camCurrentPos.lerp(camGoalPos, lerpAlpha);
+      camCurrentLook.lerp(camGoalLook, lerpAlpha);
 
-      // 5. Butterfly choreography (anchored cleanly to bouquet crown once perched)
-      const bfPos = new THREE.Vector3();
-      const bfLook = new THREE.Vector3();
+      const camMoved =
+        Math.abs(camCurrentPos.x - lastCamPosX) > 0.0008 ||
+        Math.abs(camCurrentPos.y - lastCamPosY) > 0.0008 ||
+        Math.abs(camCurrentPos.z - lastCamPosZ) > 0.0008 ||
+        Math.abs(camCurrentLook.x - lastCamLookX) > 0.0008 ||
+        Math.abs(camCurrentLook.y - lastCamLookY) > 0.0008 ||
+        Math.abs(camCurrentLook.z - lastCamLookZ) > 0.0008;
 
-      if (rawBloom < 0.96) {
-        const p = rawBloom;
-        const angle = -Math.PI * 0.78 + p * Math.PI * 2.55;
-        const rad = THREE.MathUtils.lerp(1.55, 0.42, easeInOutSine(p));
-        const x = Math.cos(angle) * rad - (1 - p) * 0.4;
-        const z = Math.sin(angle) * rad * 0.85 + 0.2;
-        const y = THREE.MathUtils.lerp(-0.48, 0.68, easeOutCubic(p)) + Math.sin(p * Math.PI * 4) * 0.14;
-        bfPos.set(x, y, z);
-
-        const nextAngle = angle + 0.12;
-        bfLook.set(Math.cos(nextAngle) * rad, y + 0.03, Math.sin(nextAngle) * rad * 0.85 + 0.2);
-
-        if (canRunIdle) {
-          spawnDustBurst(bfPos, rawBloom < 0.55 ? 5 : 3);
-        }
-        butterflyGroup.position.copy(bfPos);
-        butterflyGroup.lookAt(bfLook);
-      } else {
-        const idleT = simTime - BLOOM_DURATION * 0.96;
-        const flightPhase = (idleT % 9.5) / 9.5;
-        const isLifting = flightPhase > 0.55;
-        const liftEnv = isLifting ? Math.sin(((flightPhase - 0.55) / 0.45) * Math.PI) : 0;
-
-        const baseAng = idleT * 0.35;
-        const x = Math.sin(baseAng) * (0.28 + liftEnv * 0.44);
-        const z = Math.cos(baseAng) * (0.22 + liftEnv * 0.38);
-        const y = 0.64 + liftEnv * 0.22 + Math.sin(idleT * 2.4) * 0.02;
-        bfPos.set(x, y, z);
-
-        const nextAng = baseAng + 0.15;
-        bfLook.set(
-          Math.sin(nextAng) * (0.28 + liftEnv * 0.44),
-          y + 0.02,
-          Math.cos(nextAng) * (0.22 + liftEnv * 0.38)
-        );
-
-        // Transform perched coordinates through bouquetGroup's world matrix so butterfly follows knot tilt!
-        _bfWorldPos.copy(bfPos).applyMatrix4(bouquetGroup.matrixWorld);
-        _bfWorldLook.copy(bfLook).applyMatrix4(bouquetGroup.matrixWorld);
-        butterflyGroup.position.copy(_bfWorldPos);
-        butterflyGroup.lookAt(_bfWorldLook);
-
-        if (isLifting && canRunIdle && Math.random() < 0.35) {
-          spawnDustBurst(_bfWorldPos, 1);
-        }
+      if (camMoved || forceRedraw) {
+        camera.position.copy(camCurrentPos);
+        camera.lookAt(camCurrentLook);
+        lastCamPosX = camCurrentPos.x;
+        lastCamPosY = camCurrentPos.y;
+        lastCamPosZ = camCurrentPos.z;
+        lastCamLookX = camCurrentLook.x;
+        lastCamLookY = camCurrentLook.y;
+        lastCamLookZ = camCurrentLook.z;
+        sceneDirty = true;
+        if (focusedFlower) focusSettledCountDone = false;
       }
 
-      butterflyGroup.rotateX(-0.18);
+      // 5. Butterfly choreography (using pre-allocated scratch vectors)
+      if (canRunIdle || forceRedraw) {
+        if (rawBloom < 0.96) {
+          const p = rawBloom;
+          const angle = -Math.PI * 0.78 + p * Math.PI * 2.55;
+          const rad = THREE.MathUtils.lerp(1.55, 0.42, easeInOutSine(p));
+          const x = Math.cos(angle) * rad - (1 - p) * 0.4;
+          const z = Math.sin(angle) * rad * 0.85 + 0.2;
+          const y = THREE.MathUtils.lerp(-0.48, 0.68, easeOutCubic(p)) + Math.sin(p * Math.PI * 4) * 0.14;
+          _bfPos.set(x, y, z);
 
-      const flapSpeed = rawBloom < 0.96 ? 18.0 : 9.5;
-      const flapAmp = rawBloom < 0.96 ? 0.92 : 0.68;
-      const flap = Math.sin(simTime * flapSpeed) * flapAmp + 0.25;
-      leftWingPivot.rotation.z = -flap;
-      rightWingPivot.rotation.z = flap;
+          const nextAngle = angle + 0.12;
+          _bfLook.set(Math.cos(nextAngle) * rad, y + 0.03, Math.sin(nextAngle) * rad * 0.85 + 0.2);
 
-      if (canRunIdle) {
-        for (let i = dustParticles.length - 1; i >= 0; i--) {
-          const d = dustParticles[i];
-          d.x += (d.vx - d.x * 0.35 * rawBloom) * dt;
-          d.y += (d.vy - (d.y - 0.15) * 0.35 * rawBloom) * dt;
-          d.z += (d.vz - d.z * 0.35 * rawBloom) * dt;
-          d.life -= d.decay * dt;
-          if (d.life <= 0) {
-            dustParticles.splice(i, 1);
+          if (canRunIdle) {
+            spawnDustBurst(_bfPos, rawBloom < 0.55 ? 5 : 3);
+          }
+          butterflyGroup.position.copy(_bfPos);
+          butterflyGroup.lookAt(_bfLook);
+        } else {
+          const idleT = simTime - BLOOM_DURATION * 0.96;
+          const flightPhase = (idleT % 9.5) / 9.5;
+          const isLifting = flightPhase > 0.55;
+          const liftEnv = isLifting ? Math.sin(((flightPhase - 0.55) / 0.45) * Math.PI) : 0;
+
+          const baseAng = idleT * 0.35;
+          const x = Math.sin(baseAng) * (0.28 + liftEnv * 0.44);
+          const z = Math.cos(baseAng) * (0.22 + liftEnv * 0.38);
+          const y = 0.64 + liftEnv * 0.22 + Math.sin(idleT * 2.4) * 0.02;
+          _bfPos.set(x, y, z);
+
+          const nextAng = baseAng + 0.15;
+          _bfLook.set(
+            Math.sin(nextAng) * (0.28 + liftEnv * 0.44),
+            y + 0.02,
+            Math.cos(nextAng) * (0.22 + liftEnv * 0.38)
+          );
+
+          _bfWorldPos.copy(_bfPos).applyMatrix4(bouquetGroup.matrixWorld);
+          _bfWorldLook.copy(_bfLook).applyMatrix4(bouquetGroup.matrixWorld);
+          butterflyGroup.position.copy(_bfWorldPos);
+          butterflyGroup.lookAt(_bfWorldLook);
+
+          if (isLifting && canRunIdle && Math.random() < 0.35) {
+            spawnDustBurst(_bfWorldPos, 1);
           }
         }
+
+        butterflyGroup.rotateX(-0.18);
+
+        const flapSpeed = rawBloom < 0.96 ? 18.0 : 9.5;
+        const flapAmp = rawBloom < 0.96 ? 0.92 : 0.68;
+        const flap = Math.sin(simTime * flapSpeed) * flapAmp + 0.25;
+        leftWingPivot.rotation.z = -flap;
+        rightWingPivot.rotation.z = flap;
       }
 
+      // 6. Update GPU dust buffers in-place (zero allocation)
+      if (canRunIdle && hasActiveDust) {
+        let aliveCount = 0;
+        for (let i = 0; i < MAX_DUST; i++) {
+          const life = dustLife[i];
+          if (life <= 0) continue;
+          const nextLife = life - dustDecay[i] * dt;
+          const i3 = i * 3;
+          if (nextLife <= 0) {
+            dustLife[i] = 0;
+            dustPositions[i3] = -99;
+            dustPositions[i3 + 1] = -99;
+            dustPositions[i3 + 2] = -99;
+            dustColors[i3] = 0;
+            dustColors[i3 + 1] = 0;
+            dustColors[i3 + 2] = 0;
+          } else {
+            dustLife[i] = nextLife;
+            dustPositions[i3] += (dustVx[i] - dustPositions[i3] * 0.35 * rawBloom) * dt;
+            dustPositions[i3 + 1] += (dustVy[i] - (dustPositions[i3 + 1] - 0.15) * 0.35 * rawBloom) * dt;
+            dustPositions[i3 + 2] += (dustVz[i] - dustPositions[i3 + 2] * 0.35 * rawBloom) * dt;
+            const a = nextLife > 0.8 ? 1.0 : nextLife * 1.25;
+            dustColors[i3] = dustBaseR[i] * a;
+            dustColors[i3 + 1] = dustBaseG[i] * a;
+            dustColors[i3 + 2] = dustBaseB[i] * a;
+            aliveCount++;
+          }
+        }
+        dustGeo.attributes.position.needsUpdate = true;
+        dustGeo.attributes.color.needsUpdate = true;
+        hasActiveDust = aliveCount > 0;
+      }
+
+      // Update HUD text only when changed
       const displayDeg = (((autoRotDeg + THREE.MathUtils.radToDeg(dragYaw)) % 360) + 360) % 360;
-      hudRot.textContent = `rotation ${displayDeg.toFixed(2).padStart(6, '0')}°`;
-      hudBloom.textContent = `bloom ${bloomPct}%`;
+      const rotStr = `rotation ${displayDeg.toFixed(2).padStart(6, '0')}°`;
+      if (rotStr !== lastRotStr) {
+        hudRot.textContent = rotStr;
+        lastRotStr = rotStr;
+      }
+      const bloomStr = `bloom ${bloomPct}%`;
+      if (bloomStr !== lastBloomStr) {
+        hudBloom.textContent = bloomStr;
+        lastBloomStr = bloomStr;
+      }
+
+      return sceneDirty;
     }
 
     // =========================================================================
-    // 8. SCREEN-SPACE COLORED LETTER-GRID RENDERER
+    // 8. SINGLE-PASS GPU WEBGL ASCII RENDERER (ZERO CPU FILLTEXT / STALL)
     // =========================================================================
-    const projVec = new THREE.Vector3();
+    function renderLetterGrid(now, shouldRender) {
+      if (!shouldRender) {
+        // Once flower-focus camera animation finishes settling, refresh count once and stay idle
+        if (focusedFlower && !focusSettledCountDone) {
+          focusSettledCountDone = true;
+          updateLetterCount(now);
+        }
+        return;
+      }
 
-    function renderLetterGrid() {
-      // Stage 1: Render 3D scene to offscreen WebGL buffer
+      forceRedraw = false;
+
+      // Pass 1: Render 3D scene into cell-resolution offscreen WebGLRenderTarget
+      renderer.setRenderTarget(sceneTarget);
       renderer.render(scene, camera);
-      const gl = renderer.getContext();
-      gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, pixelBuffer);
 
-      // Project sparkling dust particles into grid cell map (so dust renders purely as crisp letters!)
-      let dustGrid = null;
-      if (dustParticles.length > 0) {
-        dustGrid = new Map();
-        for (let i = 0; i < dustParticles.length; i++) {
-          const d = dustParticles[i];
-          projVec.set(d.x, d.y, d.z).project(camera);
-          if (projVec.z < -1 || projVec.z > 1) continue;
-          const col = Math.round(((projVec.x + 1) * 0.5) * (cols - 1));
-          const row = Math.round(((1 - projVec.y) * 0.5) * (rows - 1));
-          if (col >= 0 && col < cols && row >= 0 && row < rows) {
-            const idx = row * cols + col;
-            dustGrid.set(idx, d);
-          }
-        }
+      // Pass 2: Full-screen fragment shader draws colored ILOVEYOUHRIT glyphs from atlas
+      renderer.setRenderTarget(null);
+      renderer.render(asciiScene, asciiCam);
+
+      // Throttled non-blocking HUD letter count via tiny 64x40 downsample buffer
+      if (now - lastCountTime >= 260) {
+        updateLetterCount(now);
       }
+    }
 
-      // Stage 2: Draw dense edge-to-edge colored monospace letters onto Canvas 2D
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = BG_HEX;
-      ctx.fillRect(0, 0, viewW, viewH);
+    function updateLetterCount(now) {
+      lastCountTime = now;
+      renderer.setRenderTarget(countTarget);
+      renderer.render(countScene, countCam);
+      renderer.readRenderTargetPixels(countTarget, 0, 0, COUNT_W, COUNT_H, countBuffer);
+      renderer.setRenderTarget(null);
 
-      const fontSize = Math.max(4.4, Math.round(cellH * 1.15 * 10) / 10);
-      ctx.font = `600 ${fontSize}px 'IBM Plex Mono', ui-monospace, monospace`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      let lettersDrawn = 0;
-      let lastFill = '';
-
-      // Center any tiny remainder cleanly
-      const offsetX = (viewW - cols * cellW) * 0.5 + cellW * 0.5;
-      const offsetY = (viewH - rows * cellH) * 0.5 + cellH * 0.5;
-
-      for (let r = 0; r < rows; r++) {
-        // WebGL readPixels row 0 is bottom -> flip vertically
-        const glRow = rows - 1 - r;
-        const rowBase = glRow * cols * 4;
-        const py = offsetY + r * cellH;
-        const charRowShift = r * 5;
-
-        for (let c = 0; c < cols; c++) {
-          const pIdx = rowBase + c * 4;
-          let pr = pixelBuffer[pIdx];
-          let pg = pixelBuffer[pIdx + 1];
-          let pb = pixelBuffer[pIdx + 2];
-
-          const dust = dustGrid ? dustGrid.get(r * cols + c) : undefined;
-          const maxCh = pr > pg ? (pr > pb ? pr : pb) : (pg > pb ? pg : pb);
-
-          if (maxCh <= 6 && !dust) continue;
-
-          if (dust && maxCh < 65) {
-            const a = THREE.MathUtils.clamp(dust.life * 1.25, 0.2, 1);
-            pr = Math.max(pr, Math.round(dust.rgb[0] * a));
-            pg = Math.max(pg, Math.round(dust.rgb[1] * a));
-            pb = Math.max(pb, Math.round(dust.rgb[2] * a));
-          } else {
-            // Gamma lift + saturation & luminance boost so midtones stay rich and highlights pop
-            let nr = GAMMA_LUT[pr];
-            let ng = GAMMA_LUT[pg];
-            let nb = GAMMA_LUT[pb];
-            const lum = 0.299 * nr + 0.587 * ng + 0.114 * nb;
-            const sat = 1.26;
-            const gain = 1.15;
-            nr = Math.min(1, Math.max(0, lum + (nr - lum) * sat)) * gain;
-            ng = Math.min(1, Math.max(0, lum + (ng - lum) * sat)) * gain;
-            nb = Math.min(1, Math.max(0, lum + (nb - lum) * sat)) * gain;
-            pr = Math.min(255, Math.round(nr * 255));
-            pg = Math.min(255, Math.round(ng * 255));
-            pb = Math.min(255, Math.round(nb * 255));
-          }
-
-          const fill = getCachedRgb(pr, pg, pb);
-          if (fill !== lastFill) {
-            ctx.fillStyle = fill;
-            lastFill = fill;
-          }
-
-          const ch = CODE_CHARS[(c + charRowShift) % CODE_CHARS.length];
-          ctx.fillText(ch, offsetX + c * cellW, py);
-          lettersDrawn++;
-        }
+      let lit = 0;
+      for (let i = 0; i < countBuffer.length; i += 4) {
+        const r = countBuffer[i];
+        const g = countBuffer[i + 1];
+        const b = countBuffer[i + 2];
+        const maxCh = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        if (maxCh > 2) lit++;
       }
-
-      hudLetters.textContent = `letters ${lettersDrawn.toLocaleString('en-US')}`;
+      const estimated = Math.round((lit / (COUNT_W * COUNT_H)) * (cols * rows));
+      hudLetters.textContent = `letters ${estimated.toLocaleString('en-US')}`;
     }
 
     // =========================================================================
@@ -1764,12 +1988,14 @@
       const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
       lastTimestamp = now;
 
-      updateScene(dt);
-      renderLetterGrid();
+      const shouldRender = updateScene(dt);
+      renderLetterGrid(now, shouldRender);
     }
 
     // Initial tick & kick off loop
-    updateScene(0);
+    renderer.shadowMap.needsUpdate = true;
+    const initDirty = updateScene(0);
+    renderLetterGrid(performance.now(), initDirty || true);
     requestAnimationFrame(animate);
   </script>
 </body>
