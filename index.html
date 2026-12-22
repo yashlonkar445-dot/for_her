@@ -228,7 +228,7 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.24;
+    renderer.toneMappingExposure = 1.34;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x000000);
@@ -247,16 +247,20 @@
     function paintGlyphAtlas() {
       glyphCtx.clearRect(0, 0, glyphCanvas.width, glyphCanvas.height);
       glyphCtx.fillStyle = '#ffffff';
-      glyphCtx.font = `600 ${Math.round(ATLAS_CELL_H * 0.84)}px 'IBM Plex Mono', ui-monospace, monospace`;
+      glyphCtx.shadowColor = 'rgba(255, 255, 255, 0.45)';
+      glyphCtx.shadowBlur = 4;
+      glyphCtx.font = `700 ${Math.round(ATLAS_CELL_H * 0.88)}px 'IBM Plex Mono', ui-monospace, monospace`;
       glyphCtx.textAlign = 'center';
       glyphCtx.textBaseline = 'middle';
       for (let i = 0; i < CHAR_COUNT; i++) {
         glyphCtx.fillText(CODE_CHARS[i], i * ATLAS_CELL_W + ATLAS_CELL_W * 0.5, ATLAS_CELL_H * 0.52);
       }
+      glyphCtx.shadowBlur = 0;
     }
     paintGlyphAtlas();
 
     const glyphAtlasTex = new THREE.CanvasTexture(glyphCanvas);
+    glyphAtlasTex.premultiplyAlpha = false;
     glyphAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
     glyphAtlasTex.magFilter = THREE.LinearFilter;
     glyphAtlasTex.generateMipmaps = true;
@@ -343,28 +347,30 @@
           vec3 col = texture2D(tScene, sampleUv).rgb;
 
           float maxCh = max(col.r, max(col.g, col.b));
-          if (maxCh <= 0.0235) {
+          if (maxCh <= 0.008) {
             gl_FragColor = vec4(uBgColor, 1.0);
             return;
           }
 
-          // Convert linear WebGLRenderTarget output -> sRGB, then apply vibrancy lift
+          // Proper linear -> sRGB conversion (single conversion, zero double-gamma crushing)
+          // then fast vibrancy boost: gamma 0.80, saturation 1.32x, brightness 1.22x
           vec3 srgb = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
-          vec3 lifted = pow(max(srgb, vec3(0.0)), vec3(0.82));
+          vec3 lifted = pow(max(srgb, vec3(0.0)), vec3(0.80));
           float lum = dot(lifted, vec3(0.299, 0.587, 0.114));
-          vec3 boosted = clamp(mix(vec3(lum), lifted, 1.26), 0.0, 1.0) * 1.15;
+          vec3 boosted = clamp(mix(vec3(lum), lifted, 1.32), 0.0, 1.0) * 1.22;
           boosted = clamp(boosted, 0.0, 1.0);
 
           // Match exact cyclic character sequence CODE_CHARS[(c + r * 5) % CHAR_COUNT]
           float rowTop = (uGrid.y - 1.0) - cell.y;
           float charIdx = mod(cell.x + rowTop * 5.0, uCharCount);
 
-          // Slight zoom on glyph UV so characters sit tightly edge-to-edge
-          vec2 gUv = (cellUv - 0.5) * 0.92 + 0.5;
+          // Slightly enlarged glyph UV + crisp alpha solidity so letters fill cells brightly
+          vec2 gUv = (cellUv - 0.5) * 0.88 + 0.5;
           float alpha = 0.0;
           if (gUv.x >= 0.0 && gUv.x <= 1.0 && gUv.y >= 0.0 && gUv.y <= 1.0) {
             float atlasU = (charIdx + gUv.x) / uCharCount;
-            alpha = texture2D(tGlyphs, vec2(atlasU, gUv.y)).a;
+            float rawA = texture2D(tGlyphs, vec2(atlasU, gUv.y)).a;
+            alpha = smoothstep(0.08, 0.72, rawA);
           }
 
           vec3 outCol = mix(uBgColor, boosted, alpha);
@@ -968,59 +974,61 @@
     // Materials
     const lilyMat = new THREE.MeshStandardMaterial({
       map: stargazerTex,
-      roughness: 0.38,
+      roughness: 0.34,
       metalness: 0.02,
-      emissive: new THREE.Color(0x1c0610),
-      emissiveIntensity: 0.28,
+      emissive: new THREE.Color(0x2d0b1a),
+      emissiveIntensity: 0.42,
       side: THREE.DoubleSide,
     });
-    const filamentMat = new THREE.MeshStandardMaterial({ color: 0xd8ebb6, roughness: 0.48 });
+    const filamentMat = new THREE.MeshStandardMaterial({ color: 0xe2f3c4, roughness: 0.45 });
     const antherMat = new THREE.MeshStandardMaterial({
-      color: 0xd95812,
-      roughness: 0.7,
-      emissive: new THREE.Color(0x5a1d04),
-      emissiveIntensity: 0.35,
+      color: 0xef6c18,
+      roughness: 0.62,
+      emissive: new THREE.Color(0x8a2c06),
+      emissiveIntensity: 0.55,
     });
-    const pistilMat = new THREE.MeshStandardMaterial({ color: 0xcfe2a4, roughness: 0.48 });
-    const stigmaMat = new THREE.MeshStandardMaterial({ color: 0x8d2b52, roughness: 0.52 });
+    const pistilMat = new THREE.MeshStandardMaterial({ color: 0xd9ecae, roughness: 0.45 });
+    const stigmaMat = new THREE.MeshStandardMaterial({ color: 0xa43462, roughness: 0.48 });
 
     const mauveRoseMat = new THREE.MeshStandardMaterial({
       map: mauveRoseTex,
-      roughness: 0.52,
-      emissive: new THREE.Color(0x1a090d),
-      emissiveIntensity: 0.22,
+      roughness: 0.48,
+      emissive: new THREE.Color(0x260d14),
+      emissiveIntensity: 0.32,
       side: THREE.DoubleSide,
     });
     const champagneRoseMat = new THREE.MeshStandardMaterial({
       map: champagneRoseTex,
-      roughness: 0.5,
-      emissive: new THREE.Color(0x1a140c),
-      emissiveIntensity: 0.22,
+      roughness: 0.46,
+      emissive: new THREE.Color(0x241c11),
+      emissiveIntensity: 0.32,
       side: THREE.DoubleSide,
     });
     const leafMat = new THREE.MeshStandardMaterial({
-      color: 0x265c2b,
-      roughness: 0.62,
-      emissive: new THREE.Color(0x091c0b),
-      emissiveIntensity: 0.35,
+      color: 0x2f7036,
+      roughness: 0.58,
+      emissive: new THREE.Color(0x0c240f),
+      emissiveIntensity: 0.42,
       side: THREE.DoubleSide,
     });
     const wrapMat = new THREE.MeshStandardMaterial({
       map: wrapTex,
-      roughness: 0.76,
+      roughness: 0.68,
+      emissive: new THREE.Color(0x1f1016),
+      emissiveIntensity: 0.22,
       side: THREE.DoubleSide,
     });
     const innerWrapMat = new THREE.MeshStandardMaterial({
       map: innerWrapTex,
-      roughness: 0.86,
+      roughness: 0.84,
       side: THREE.DoubleSide,
     });
     const ribbonMat = new THREE.MeshStandardMaterial({
-      color: 0xf4e6eb,
-      roughness: 0.26,
+      color: 0xfbf2f5,
+      roughness: 0.22,
       metalness: 0.08,
-      emissive: new THREE.Color(0x281f23),
-      emissiveIntensity: 0.25,
+      emissive: new THREE.Color(0x403439),
+      emissiveIntensity: 0.38,
       side: THREE.DoubleSide,
     });
 
@@ -1329,8 +1337,8 @@
       map: wingTex,
       roughness: 0.26,
       metalness: 0.18,
-      emissive: new THREE.Color(0x0a3c7d),
-      emissiveIntensity: 0.55,
+      emissive: new THREE.Color(0x1068b8),
+      emissiveIntensity: 0.72,
       side: THREE.DoubleSide,
     });
 
@@ -1457,20 +1465,20 @@
     // =========================================================================
     // 6. STUDIO 3-POINT LIGHTING RIG
     // =========================================================================
-    scene.add(new THREE.AmbientLight(0xfff5f8, 0.92));
-    scene.add(new THREE.HemisphereLight(0xfff0f6, 0x4b2a37, 0.78));
+    scene.add(new THREE.AmbientLight(0xfff5f8, 1.08));
+    scene.add(new THREE.HemisphereLight(0xfff4f8, 0x5c3444, 0.92));
 
-    const keyLight = new THREE.DirectionalLight(0xfff8f5, 2.55);
+    const keyLight = new THREE.DirectionalLight(0xfffaf7, 2.85);
     keyLight.position.set(2.4, 3.8, 3.4);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(512, 512);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdceaff, 1.05);
+    const fillLight = new THREE.DirectionalLight(0xe4efff, 1.22);
     fillLight.position.set(-3.2, 1.5, 2.2);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0xffbfd8, 1.45);
+    const rimLight = new THREE.DirectionalLight(0xffcce0, 1.7);
     rimLight.position.set(0.2, 2.5, -3.6);
     scene.add(rimLight);
 
